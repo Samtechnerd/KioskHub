@@ -4,6 +4,7 @@ import { api, type Me } from './api';
 import { BRAND } from '../../src/shared/brand';
 import { Icon, UiProvider } from './components/ui';
 import { closeLive, useApi } from './hooks';
+import { getTheme, NEXT_THEME, setTheme, THEME_LABEL, type Theme } from './theme';
 import { LoginPage } from './pages/Login';
 import { DevicesPage } from './pages/Devices';
 import { DevicePage } from './pages/Device';
@@ -109,9 +110,12 @@ function Shell() {
           <b>{me?.name || me?.email}</b>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span>{me?.role === 'admin' ? 'Administrator' : 'Viewer (read-only)'}</span>
-            <button className="btn ghost sm icon" onClick={logout} title="Sign out" aria-label="Sign out">
-              <Icon name="logout" size={16} />
-            </button>
+            <span className="row" style={{ gap: 2 }}>
+              <ThemeButton />
+              <button className="btn ghost sm icon" onClick={logout} title="Sign out" aria-label="Sign out">
+                <Icon name="logout" size={16} />
+              </button>
+            </span>
           </div>
         </div>
       </aside>
@@ -156,5 +160,24 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
       <div className="spacer" />
       {children}
     </div>
+  );
+}
+
+/** Cycles the dashboard theme: follow the system, light, dark. */
+function ThemeButton() {
+  const [theme, setThemeState] = useState<Theme>(getTheme);
+  const next = NEXT_THEME[theme];
+  return (
+    <button
+      className="btn ghost sm icon"
+      onClick={() => {
+        setTheme(next);
+        setThemeState(next);
+      }}
+      title={`${THEME_LABEL[theme]} (click for ${next === 'auto' ? 'system' : next})`}
+      aria-label={THEME_LABEL[theme]}
+    >
+      <Icon name={theme === 'auto' ? 'auto' : theme === 'light' ? 'sun' : 'moon'} size={16} />
+    </button>
   );
 }

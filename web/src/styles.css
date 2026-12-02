@@ -22,8 +22,27 @@
   --nav-w: 232px;
   color-scheme: light;
 }
+/* Dark: chosen in the sidebar (data-theme), or following the system when nothing is chosen. */
+:root[data-theme='dark'] {
+  --bg: #0f1012;
+  --surface: #191919;
+  --surface-2: #202123;
+  --border: #2c2e33;
+  --text: #eceef1;
+  --text-2: #a8afbb;
+  --text-3: #7d8594;
+  --accent: #4f83ef;
+  --accent-2: #6b97f2;
+  --accent-soft: #1c2742;
+  --series: #338ced;
+  --good-text: #39c851;
+  --warning-text: #fbb315;
+  --critical-text: #f06364;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #0f1012;
     --surface: #191919;
     --surface-2: #202123;
