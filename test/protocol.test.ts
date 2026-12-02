@@ -452,12 +452,16 @@ d('device protocol and API', () => {
   it('streams the live view and forwards remote keys over the LAN bridge', async () => {
     const http = await import('node:http');
     const hits: string[] = [];
-    const tablet = http.createServer((req, res) => {
+    const bodies: string[] = [];
+    const tablet = http.createServer(async (req, res) => {
       if (req.headers['x-api-key'] !== 'rest-secret') {
         res.statusCode = 401;
         return res.end('{}');
       }
       hits.push(`${req.method} ${req.url}`);
+      let b = '';
+      for await (const c of req) b += c;
+      if (req.url === '/api/js') bodies.push(JSON.parse(b).code);
       if (req.url === '/api/screenshot') {
         res.setHeader('Content-Type', 'image/png');
         return res.end(Buffer.from('PNGDATA'));
@@ -484,6 +488,19 @@ d('device protocol and API', () => {
       200,
     );
     expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { text: 'hello' })).status).toBe(200);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { tap: { x: 0.25, y: 0.5 } })).status).toBe(
+      200,
+    );
+    expect(
+      (await api('POST', `/api/devices/${t.id}/lan/remote`, { scroll: { x: 0.5, y: 0.5, dx: 0, dy: 0.4 } }))
+        .status,
+    ).toBe(200);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { tap: { x: 2, y: 0.5 } })).status).toBe(
+      400,
+    );
+    expect(
+      (await api('POST', `/api/devices/${t.id}/lan/remote`, { tap: { x: '1;alert(1)', y: 0 } })).status,
+    ).toBe(400);
     expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { key: '../reboot' })).status).toBe(400);
     expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { keyboard: 'a/b' })).status).toBe(400);
     expect(hits).toEqual([
@@ -491,7 +508,11 @@ d('device protocol and API', () => {
       'POST /api/remote/left',
       'POST /api/remote/keyboard/backspace',
       'POST /api/remote/text',
+      'POST /api/js',
+      'POST /api/js',
     ]);
+    expect(bodies.at(-2)).toContain('var x=0.25*innerWidth,y=0.5*innerHeight');
+    expect(bodies.at(-1)).toContain('Y=0.4*h');
 
     // A LAN address set in KioskHub wins over the IP the tablet reports (NAT, emulator, port forward).
     await t.heartbeat({ network: { ip_address: '10.0.2.15' } });

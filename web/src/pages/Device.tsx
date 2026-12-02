@@ -916,7 +916,13 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
   }, [running, interval, d.id]);
 
   const send = useCallback(
-    async (body: { key?: string; keyboard?: string; text?: string }) => {
+    async (body: {
+      key?: string;
+      keyboard?: string;
+      text?: string;
+      tap?: { x: number; y: number };
+      scroll?: { x: number; y: number; dx: number; dy: number };
+    }) => {
       lastActivity.current = Date.now();
       try {
         await api.post(`/api/devices/${d.id}/lan/remote`, body);
@@ -927,6 +933,64 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
     },
     [d.id, toast],
   );
+
+  // Pointer on the picture: a click taps the web page, a drag scrolls it, so does the wheel.
+  const imgRef = useRef<HTMLImageElement>(null);
+  const press = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const [ripple, setRipple] = useState<{ x: number; y: number; n: number } | null>(null);
+  const frac = (e: { clientX: number; clientY: number }) => {
+    const r = imgRef.current!.getBoundingClientRect();
+    const c = (v: number) => Math.min(1, Math.max(0, v));
+    return {
+      x: c((e.clientX - r.left) / r.width),
+      y: c((e.clientY - r.top) / r.height),
+      w: r.width,
+      h: r.height,
+    };
+  };
+  const onDown = (e: React.PointerEvent<HTMLImageElement>) => {
+    if (!isAdmin || e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const f = frac(e);
+    press.current = { x: f.x, y: f.y, px: e.clientX, py: e.clientY };
+  };
+  const onUp = (e: React.PointerEvent<HTMLImageElement>) => {
+    const p = press.current;
+    press.current = null;
+    if (!p || !isAdmin) return;
+    const f = frac(e);
+    if (Math.hypot(e.clientX - p.px, e.clientY - p.py) < 8) {
+      setRipple({ x: p.x, y: p.y, n: Date.now() });
+      void send({ tap: { x: p.x, y: p.y } });
+    } else {
+      // Like a finger: dragging up moves the content up, i.e. scrolls down.
+      void send({ scroll: { x: p.x, y: p.y, dx: p.x - f.x, dy: p.y - f.y } });
+    }
+  };
+  const wheel = useRef({ dx: 0, dy: 0, x: 0.5, y: 0.5, timer: 0 });
+  useEffect(() => {
+    const el = imgRef.current;
+    if (!el || !isAdmin) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const f = frac(e);
+      const w = wheel.current;
+      w.dx += e.deltaX / f.w;
+      w.dy += e.deltaY / f.h;
+      w.x = f.x;
+      w.y = f.y;
+      if (w.timer) return;
+      w.timer = window.setTimeout(() => {
+        const c = (v: number) => Math.max(-2, Math.min(2, v));
+        void send({ scroll: { x: w.x, y: w.y, dx: c(w.dx), dy: c(w.dy) } });
+        w.dx = w.dy = 0;
+        w.timer = 0;
+      }, 150);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [isAdmin, send, !!src]);
 
   // Keyboard control while the screen area has focus.
   const onKey = (e: React.KeyboardEvent) => {
@@ -995,7 +1059,26 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
           aria-label="Live screen"
         >
           {src ? (
-            <img src={src} alt={`Screen of ${d.name}`} style={{ opacity: running ? 1 : 0.5 }} />
+            <div className="live-img">
+              <img
+                ref={imgRef}
+                src={src}
+                alt={`Screen of ${d.name}`}
+                draggable={false}
+                className={isAdmin ? 'tappable' : undefined}
+                style={{ opacity: running ? 1 : 0.5 }}
+                onPointerDown={onDown}
+                onPointerUp={onUp}
+                onPointerCancel={() => (press.current = null)}
+              />
+              {ripple && (
+                <span
+                  key={ripple.n}
+                  className="tap-ripple"
+                  style={{ left: `${ripple.x * 100}%`, top: `${ripple.y * 100}%` }}
+                />
+              )}
+            </div>
           ) : (
             <div className="faint small" style={{ padding: 40, textAlign: 'center' }}>
               {running ? 'Connecting…' : 'Paused'}
@@ -1019,7 +1102,8 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>Remote</h2>
           <p className="faint small" style={{ margin: 0 }}>
-            The app accepts keys and text, not taps: move with the arrows, OK to activate.
+            Click the picture to tap, drag or use the wheel to scroll. Taps work inside the kiosk web page;
+            for the app's own screens and Android dialogs, use the keys below.
           </p>
           <div className="dpad">
             {PAD.map(([k, l], i) =>

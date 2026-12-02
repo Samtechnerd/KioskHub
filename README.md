@@ -29,9 +29,9 @@ _Screenshots show the built-in simulator, not real tablets._
 - **Remote commands** on one device, a selection, a group or the whole fleet. Reload, change URL, screen
   on/off, wake, brightness, volume*, message, text to speech, play sound, run JavaScript, launch an app,
   add Wi-Fi, lock/unlock kiosk mode, set PIN, reboot**, clear cache.
-- **Live view and remote**: a near-live picture of the screen (up to 2 frames/s) with remote keys (arrows,
-  OK, back, home) and typing, through the tablet's local REST API on the LAN*. The app has no touch
-  input, so taps aren't possible.
+- **Live view and remote**: a near-live picture of the screen (up to 2 frames/s). Click it to tap, drag or use
+  the wheel to scroll, plus remote keys (arrows, OK, back, home) and typing, through the tablet's local REST API
+  on the LAN*. Taps work inside the kiosk web page; the app's own screens and Android dialogs take keys only.
 - **Screenshots** on demand, plus optional automatic thumbnails.
 - **History graphs** of battery, Wi-Fi, storage, memory, uptime and brightness (6 h to 30 days).
 - **Groups and bulk actions.**

@@ -77,8 +77,11 @@ REST API directly with the stored REST key:
 - live view → `GET /api/screenshot`, pulled by the browser through the server about once a second while the
   tab is open (the next frame is requested only after the previous one arrived, the loop pauses in a hidden tab
   and after 10 minutes without activity);
-- remote keys → `/api/remote/<key>`, `/api/remote/keyboard/<key>`, `/api/remote/text`. The app offers keys and
-  text, not touch, so there is no tapping on the picture. Remote use is logged once per user, device and 15 minutes;
+- remote keys → `/api/remote/<key>`, `/api/remote/keyboard/<key>`, `/api/remote/text`;
+- taps and scrolls → `/api/js`. The app has no touch input, but it runs JavaScript in the kiosk web page. A click
+  on the picture becomes a click on the page element at the same fraction of the viewport (the page fills the
+  screen in kiosk mode), a drag or wheel scrolls the nearest scrollable element. Only validated numbers go into
+  the generated code. Native screens and Android dialogs can't be tapped this way. Remote use is logged once per user, device and 15 minutes;
   typed text is never logged.
 
 The address is the IP the tablet reports, with the app's REST port. When the server can't reach that IP (NAT, an

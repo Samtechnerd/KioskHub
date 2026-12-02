@@ -90,7 +90,21 @@ export function remoteRequest(a: {
   key?: string;
   keyboard?: string;
   text?: string;
+  tap?: { x: number; y: number };
+  scroll?: { x: number; y: number; dx: number; dy: number };
 }): { method: 'GET' | 'POST'; path: string; body?: unknown } | null {
+  if (a.tap !== undefined) {
+    const { x, y } = a.tap;
+    return isFraction(x) && isFraction(y)
+      ? { method: 'POST', path: '/api/js', body: { code: tapJs(x, y) } }
+      : null;
+  }
+  if (a.scroll !== undefined) {
+    const { x, y, dx, dy } = a.scroll;
+    return isFraction(x) && isFraction(y) && isDelta(dx) && isDelta(dy)
+      ? { method: 'POST', path: '/api/js', body: { code: scrollJs(x, y, dx, dy) } }
+      : null;
+  }
   if (a.key !== undefined) {
     return REMOTE_KEYS.includes(a.key) ? { method: 'POST', path: `/api/remote/${a.key}` } : null;
   }
@@ -105,6 +119,39 @@ export function remoteRequest(a: {
       : null;
   }
   return null;
+}
+
+const isFraction = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
+const isDelta = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= -2 && n <= 2;
+const num = (n: number) => String(Math.round(n * 10000) / 10000);
+
+/*
+ * The app has no touch input. Its REST API can run JavaScript in the kiosk web page, so a tap is a click on the
+ * element under the point: the web page fills the screen in kiosk mode, so a fraction of the screenshot is the
+ * same fraction of the viewport. Only numbers are interpolated into the code. Native screens (settings, other
+ * apps, Android dialogs) can't be tapped this way.
+ */
+export function tapJs(x: number, y: number): string {
+  return (
+    `(function(){var x=${num(x)}*innerWidth,y=${num(y)}*innerHeight,e=document.elementFromPoint(x,y);` +
+    `if(!e)return;var o={bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,view:window};` +
+    `['pointerdown','mousedown','pointerup','mouseup'].forEach(function(t){` +
+    `try{e.dispatchEvent(new (t[0]=='p'&&window.PointerEvent?PointerEvent:MouseEvent)(t,o))}catch(_){}});` +
+    `if(e.focus)e.focus();e.click();})()`
+  );
+}
+
+/** Scroll by a fraction of the viewport: the nearest scrollable element under the start point, else the page. */
+export function scrollJs(x: number, y: number, dx: number, dy: number): string {
+  return (
+    `(function(){var w=innerWidth,h=innerHeight,e=document.elementFromPoint(${num(x)}*w,${num(y)}*h);` +
+    `var X=${num(dx)}*w,Y=${num(dy)}*h;` +
+    `for(;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){var s=getComputedStyle(e);` +
+    `if((/(auto|scroll)/.test(s.overflowY)&&e.scrollHeight>e.clientHeight)||` +
+    `(/(auto|scroll)/.test(s.overflowX)&&e.scrollWidth>e.clientWidth)){e.scrollBy({left:X,top:Y,behavior:'smooth'});return}}` +
+    `window.scrollBy({left:X,top:Y,behavior:'smooth'});})()`
+  );
 }
 
 export async function runLanCommand(

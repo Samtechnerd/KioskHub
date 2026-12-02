@@ -314,7 +314,13 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post<{ Params: { id: string } }>('/api/devices/:id/lan/remote', async (req) => {
     const id = Uuid.parse(req.params.id);
     const body = z
-      .object({ key: z.string().optional(), keyboard: z.string().optional(), text: z.string().optional() })
+      .object({
+        key: z.string().optional(),
+        keyboard: z.string().optional(),
+        text: z.string().optional(),
+        tap: z.object({ x: z.number(), y: z.number() }).optional(),
+        scroll: z.object({ x: z.number(), y: z.number(), dx: z.number(), dy: z.number() }).optional(),
+      })
       .parse(req.body);
     const call = remoteRequest(body);
     if (!call) throw new HttpError(400, 'Unknown remote action');

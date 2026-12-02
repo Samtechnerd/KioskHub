@@ -32,7 +32,7 @@ Errors are JSON, `{"error": "message"}`, with a 4xx or 5xx status.
 | `GET /api/devices/:id/history`    | `?hours=24` (1 to 2160). Telemetry samples (battery, charging, Wi-Fi, storage, memory, uptime, screen, brightness).                              |
 | `GET /api/devices/:id/screenshots` | Screenshot list. The image is at `GET /api/screenshots/:sid` (PNG).                                                                             |
 | `GET /api/devices/:id/lan/screenshot` | The current screen as an image, straight from the tablet (LAN bridge). Used by the live view. |
-| `POST /api/devices/:id/lan/remote` | `{key}` (`up` `down` `left` `right` `select` `back` `home` `menu` `playpause`), `{keyboard}` (a key name such as `enter`, `backspace`, `volumeup`, `a`) or `{text}`. Admin only. |
+| `POST /api/devices/:id/lan/remote` | `{key}` (`up` `down` `left` `right` `select` `back` `home` `menu` `playpause`), `{keyboard}` (a key name such as `enter`, `backspace`, `volumeup`, `a`), `{text}`, `{tap: {x, y}}` or `{scroll: {x, y, dx, dy}}` (fractions of the screen; taps and scrolls act on the kiosk web page). Admin only. |
 | `GET /api/devices/:id/lan/status` | Checks the LAN bridge (the tablet's local REST API).                                                                                             |
 
 ## Commands
