@@ -46,8 +46,13 @@ Decisions, assumptions and open questions, newest at the bottom of each section.
   to be entered on the tablet, by QR, ADB or typing. I didn't verify whether the local REST API can set the
   cloud URL and token. If it can, a "discover and enroll" button is possible. Enrollment is by QR, by IP/code
   typed on the tablet, or by ADB.
-- **Device Owner provisioning QR** (factory-reset flow, Android's JSON QR with admin extras) is **not generated**.
-  The ordinary enrollment QR works with the app's own scanner.
+- **Setup QR (added 2026-12-02 on request)**: built from the app's documented format
+  (`docs/adb-configuration.md`) and its `DeviceAdminReceiver` source. It's tested against the payload format,
+  not on a real factory-reset tablet. The QR carries no PIN: enrolling replaces the local settings anyway, so set
+  the PIN with a profile. Some Android builds may insist on an https download URL.
+- **Live view (added 2026-12-02 on request)** uses the tablet's local REST API, so it needs the REST API on and the
+  tablet reachable from the server on the LAN. There is no touch control, because the app has no touch-injection
+  endpoint; keys and text only. Without the LAN, the cloud screenshot (≤ 30 s) still works.
 - Minor UI gaps:
   - an alert channel's stored secret/token can be replaced but not cleared from the UI (delete and re-create the channel);
   - "Create profile from this device" asks for a name with the browser's prompt box.
@@ -84,6 +89,8 @@ healthy. The UI is at **http://192.168.2.122:8095**. Sign in as `admin`; the pas
 - groups and bulk commands;
 - config profiles with layering and PIN;
 - APK upload and distribution (simulated install);
+- live view (≈1 frame/s from the simulator) with remote keys and typing;
+- factory-reset setup QR (payload checked by tests; not tried on a real tablet);
 - schedules;
 - alerts (the low-battery alert fired for the Xiaomi sim), with email/webhook/ntfy channels (webhook and ntfy
   tested against a local receiver; SMTP untested without a server);
@@ -92,14 +99,13 @@ healthy. The UI is at **http://192.168.2.122:8095**. Sign in as `admin`; the pas
 - REST API, activity log and CSV export.
 
 **Checks:**
-- 33 tests pass (unit tests, plus protocol/API integration tests against Postgres);
+- 36 tests pass (unit tests, plus protocol/API integration tests against Postgres);
 - lint, format and typecheck are clean;
 - the image builds;
 - a fresh throwaway project (new volumes) came up healthy with `docker compose up -d` and reached first-run setup.
 
 **Stubbed / not done:**
 - LAN discovery;
-- Device Owner provisioning QR;
 - signage;
 - real-tablet testing;
 - SMTP delivery not tested against a real server;

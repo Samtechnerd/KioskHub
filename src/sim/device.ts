@@ -110,6 +110,9 @@ export class SimDevice {
     volume: 60,
     lastToast: '',
     reloads: 0,
+    /** Live-view remote: which tile has focus, and text typed into the page. */
+    focus: 0,
+    typed: '',
   };
   private config: Json;
   private configVersion = 0;
@@ -479,6 +482,8 @@ export class SimDevice {
     fillRect(png.data, W, 0, 0, W, H, sc([245, 246, 248]));
     fillRect(png.data, W, 0, 0, W, 56, sc(accent));
     drawText(png.data, W, url.replace(/^https?:\/\//, '').slice(0, 32), 16, 18, 3, sc([255, 255, 255]));
+    const ring = sc([30, 30, 30]);
+    fillRect(png.data, W, 12 + this.s.focus * 208, 76, 200, 158, ring);
     for (let i = 0; i < 3; i++) {
       fillRect(
         png.data,
@@ -502,6 +507,9 @@ export class SimDevice {
       2,
       sc([90, 96, 110]),
     );
+    if (this.s.typed) {
+      drawText(png.data, W, `> ${this.s.typed.slice(-30)}_`, 340, 262, 2, sc([40, 44, 52]));
+    }
     if (this.s.lastToast) {
       fillRect(png.data, W, 16, 340, W - 32, 40, sc([40, 44, 52]));
       drawText(png.data, W, this.s.lastToast.slice(0, 48), 28, 352, 2, sc([255, 255, 255]));
@@ -544,6 +552,31 @@ export class SimDevice {
           this.s.volume = Math.max(0, Math.min(100, v));
           this.o.log(`${this.label} volume set to ${this.s.volume} over the LAN API`);
           return send(200, { success: true, data: { executed: true, value: this.s.volume } });
+        }
+        if (req.url === '/api/screenshot' && req.method === 'GET') {
+          res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+          return res.end(this.renderScreenshot());
+        }
+        const remote = /^\/api\/remote\/(?:keyboard\/)?([a-z0-9]+)$/.exec(req.url ?? '');
+        if (req.url === '/api/remote/text' && req.method === 'POST') {
+          const text = String(JSON.parse(body || '{}').text ?? '');
+          if (!text) return send(400, { success: false, error: 'Missing text' });
+          this.s.typed += text;
+          return send(200, { success: true, data: { executed: true, command: 'text' } });
+        }
+        if (remote) {
+          const k = remote[1];
+          if (k === 'left') this.s.focus = Math.max(0, this.s.focus - 1);
+          else if (k === 'right') this.s.focus = Math.min(2, this.s.focus + 1);
+          else if (k === 'select' || k === 'enter') this.s.lastToast = `Opened tile ${this.s.focus + 1}`;
+          else if (k === 'back' || k === 'escape') this.s.lastToast = '';
+          else if (k === 'backspace') this.s.typed = this.s.typed.slice(0, -1);
+          else if (k === 'home') {
+            this.s.focus = 0;
+            this.s.typed = '';
+            this.s.lastToast = '';
+          }
+          return send(200, { success: true, data: { executed: true, command: k } });
         }
         if (req.url === '/api/volume')
           return send(200, { success: true, data: { level: this.s.volume, maxLevel: 100 } });

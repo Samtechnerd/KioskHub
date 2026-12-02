@@ -402,6 +402,106 @@ d('device protocol and API', () => {
     expect(installs.data[0].status).toBe('success');
   });
 
+  it('builds a factory-reset setup QR that enrolls into this server', async () => {
+    const form = new FormData();
+    form.append('package_name', 'com.freekiosk');
+    form.append('version_name', '2.1.0');
+    form.append('file', new Blob([Buffer.from('freekiosk apk bytes')]), 'freekiosk.apk');
+    const apk = await (
+      await fetch(`${base}/api/apks`, { method: 'POST', headers: { Cookie: cookie }, body: form })
+    ).json();
+
+    const r = await api('POST', '/api/enrollment-tokens', {
+      max_uses: 5,
+      provisioning: { apk_id: apk.id, wifi_ssid: 'Shop', wifi_password: 'pw123456', wifi_security: 'WPA' },
+    });
+    expect(r.status).toBe(200);
+    expect(r.data.provisioning_qr_svg).toContain('<svg');
+    const p = JSON.parse(r.data.provisioning_payload);
+    const X = 'android.app.extra.PROVISIONING_';
+    expect(p[`${X}DEVICE_ADMIN_COMPONENT_NAME`]).toBe('com.freekiosk/com.freekiosk.DeviceAdminReceiver');
+    expect(p[`${X}ADMIN_EXTRAS_BUNDLE`]).toEqual({
+      enroll_token: r.data.token,
+      cloud_url: 'https://kiosk.example.test',
+    });
+    expect(p[`${X}WIFI_SSID`]).toBe('Shop');
+    const sha = (await import('node:crypto')).createHash('sha256').update('freekiosk apk bytes').digest();
+    expect(p[`${X}DEVICE_ADMIN_PACKAGE_CHECKSUM`]).toBe(sha.toString('base64url'));
+
+    // The setup wizard downloads it without credentials, from exactly that URL.
+    const dl = new URL(p[`${X}DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION`]).pathname;
+    const file = await fetch(`${base}${dl}`);
+    expect(file.status).toBe(200);
+    expect(Buffer.from(await file.arrayBuffer()).toString()).toBe('freekiosk apk bytes');
+    expect((await fetch(`${base}${dl.replace(/[0-9a-f]{64}/, '0'.repeat(64))}`)).status).toBe(404);
+
+    // The token in the QR enrolls a device like any other.
+    expect((await new Device().enroll(r.data.token)).status).toBe(200);
+  });
+
+  it('refuses a setup QR for an APK that is not FreeKiosk', async () => {
+    const apks = await api('GET', '/api/apks');
+    const other = apks.data.find((a: any) => a.package_name === 'com.example.app');
+    const r = await api('POST', '/api/enrollment-tokens', { provisioning: { apk_id: other.id } });
+    expect(r.status).toBe(400);
+    // Its file is not publicly downloadable either.
+    const sha = (await app.ctx.db.query('SELECT sha256 FROM apks WHERE id = $1', [other.id])).rows[0].sha256;
+    expect((await fetch(`${base}/api/v1/provisioning/apk/${other.id}/${sha}/`)).status).toBe(404);
+  });
+
+  it('streams the live view and forwards remote keys over the LAN bridge', async () => {
+    const http = await import('node:http');
+    const hits: string[] = [];
+    const tablet = http.createServer((req, res) => {
+      if (req.headers['x-api-key'] !== 'rest-secret') {
+        res.statusCode = 401;
+        return res.end('{}');
+      }
+      hits.push(`${req.method} ${req.url}`);
+      if (req.url === '/api/screenshot') {
+        res.setHeader('Content-Type', 'image/png');
+        return res.end(Buffer.from('PNGDATA'));
+      }
+      res.setHeader('Content-Type', 'application/json');
+      res.end('{"success":true}');
+    });
+    await new Promise<void>((r) => tablet.listen(0, '127.0.0.1', r));
+    const port = (tablet.address() as { port: number }).port;
+
+    const t = new Device();
+    await t.enroll(BOOT);
+    t.config = { general: { url: 'https://x.test' }, advanced: { restApi: { enabled: true, port } } };
+    // The heartbeat reports ip 10.0.0.9; point it at the fake tablet.
+    await t.heartbeat({ network: { ip_address: '127.0.0.1' } });
+
+    const img = await fetch(`${base}/api/devices/${t.id}/lan/screenshot`, { headers: { Cookie: cookie } });
+    expect(img.status).toBe(200);
+    expect(img.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await img.arrayBuffer()).toString()).toBe('PNGDATA');
+
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { key: 'left' })).status).toBe(200);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { keyboard: 'backspace' })).status).toBe(
+      200,
+    );
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { text: 'hello' })).status).toBe(200);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { key: '../reboot' })).status).toBe(400);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { keyboard: 'a/b' })).status).toBe(400);
+    expect(hits).toEqual([
+      'GET /api/screenshot',
+      'POST /api/remote/left',
+      'POST /api/remote/keyboard/backspace',
+      'POST /api/remote/text',
+    ]);
+
+    // REST API off: a clear error instead of a hang.
+    t.config = { general: { url: 'https://x.test' }, advanced: { restApi: { enabled: false } } };
+    await t.heartbeat({ network: { ip_address: '127.0.0.1' } });
+    const off = await api('GET', `/api/devices/${t.id}/lan/screenshot`);
+    expect(off.status).toBe(409);
+    expect(off.data.error).toMatch(/REST API is off/);
+    await new Promise<void>((r) => tablet.close(() => r()));
+  });
+
   it('enforces viewer and API-token roles', async () => {
     await api('POST', '/api/users', { email: 'viewer@test', role: 'viewer', password: 'password123' });
     const adminCookie = cookie;

@@ -69,9 +69,29 @@ throws away every other reported secret (MQTT and basic-auth passwords).
 
 ### LAN bridge
 
-The cloud protocol has no volume command. When a device's local REST API is on, the LAN bridge is on for that
-device, and the server can reach the tablet's IP, `set_volume` is sent directly to the tablet's REST API
-using the stored REST key. This is the only request the server initiates towards a tablet.
+The cloud protocol has no volume command and no fast screen capture. When a device's local REST API is on,
+the LAN bridge is on for that device, and the server can reach the tablet's IP, the server calls the tablet's
+REST API directly with the stored REST key:
+
+- `set_volume` → `POST /api/volume`;
+- live view → `GET /api/screenshot`, pulled by the browser through the server about once a second while the
+  tab is open (the next frame is requested only after the previous one arrived, the loop pauses in a hidden tab
+  and after 10 minutes without activity);
+- remote keys → `/api/remote/<key>`, `/api/remote/keyboard/<key>`, `/api/remote/text`. The app offers keys and
+  text, not touch, so there is no tapping on the picture. Remote use is logged once per user, device and 15 minutes;
+  typed text is never logged.
+
+These are the only requests the server initiates towards a tablet. The browser never talks to the tablet itself,
+so the REST key stays on the server.
+
+### Setup QR (Device Owner)
+
+Android's setup wizard (tap 6 times on the first screen) reads a JSON QR: admin component
+`com.freekiosk/com.freekiosk.DeviceAdminReceiver`, APK download URL, APK SHA-256 checksum (base64url), optional
+Wi-Fi, and an admin-extras bundle. FreeKiosk's `DeviceAdminReceiver` reads `enroll_token` and `cloud_url` from that
+bundle and enrolls on first launch. KioskHub fills the bundle with a fresh enrollment token and `PUBLIC_URL`.
+The APK is either one uploaded to KioskHub (served without credentials at
+`/api/v1/provisioning/apk/<id>/<sha256>/`, only for `com.freekiosk` packages) or any URL with its checksum.
 
 ## Dashboard
 

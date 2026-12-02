@@ -31,6 +31,44 @@ export async function enrollmentPayload(ctx: Ctx, token: string) {
   };
 }
 
+export const FREEKIOSK_PACKAGE = 'com.freekiosk';
+const P = 'android.app.extra.PROVISIONING_';
+
+export interface ProvisioningOptions {
+  /** An uploaded FreeKiosk APK served by KioskHub ... */
+  apk?: { id: number; sha256: string } | null;
+  /** ... or an APK elsewhere (e.g. a GitHub release) with its checksum. */
+  apk_url?: string | null;
+  apk_checksum?: string | null;
+  wifi?: { ssid: string; password?: string; security: 'WPA' | 'WEP' | 'NONE' } | null;
+  leave_system_apps?: boolean;
+}
+
+/**
+ * Android "QR code provisioning" payload (factory-reset setup wizard, tap 6 times on the welcome screen):
+ * installs FreeKiosk as Device Owner, and FreeKiosk reads `enroll_token` + `cloud_url` from the admin
+ * extras to enroll itself here on first launch (DeviceAdminReceiver / ProvisioningConfig in the app).
+ */
+export function provisioningPayload(publicUrl: string, token: string, o: ProvisioningOptions) {
+  const download = o.apk ? `${publicUrl}/api/v1/provisioning/apk/${o.apk.id}/${o.apk.sha256}/` : o.apk_url;
+  const checksum = o.apk ? Buffer.from(o.apk.sha256, 'hex').toString('base64url') : o.apk_checksum;
+  if (!download || !checksum)
+    throw new HttpError(400, 'Choose an uploaded FreeKiosk APK or give a URL and checksum');
+  const payload: Record<string, unknown> = {
+    [`${P}DEVICE_ADMIN_COMPONENT_NAME`]: `${FREEKIOSK_PACKAGE}/${FREEKIOSK_PACKAGE}.DeviceAdminReceiver`,
+    [`${P}DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION`]: download,
+    [`${P}DEVICE_ADMIN_PACKAGE_CHECKSUM`]: checksum,
+    [`${P}ADMIN_EXTRAS_BUNDLE`]: { enroll_token: token, cloud_url: publicUrl },
+  };
+  if (o.leave_system_apps) payload[`${P}LEAVE_ALL_SYSTEM_APPS_ENABLED`] = true;
+  if (o.wifi?.ssid) {
+    payload[`${P}WIFI_SSID`] = o.wifi.ssid;
+    payload[`${P}WIFI_SECURITY_TYPE`] = o.wifi.security;
+    if (o.wifi.password && o.wifi.security !== 'NONE') payload[`${P}WIFI_PASSWORD`] = o.wifi.password;
+  }
+  return payload;
+}
+
 /** Make sure the BOOTSTRAP_ENROLL_TOKEN from the environment exists as a reusable token. */
 export async function ensureBootstrapToken(ctx: Ctx) {
   const t = ctx.cfg.bootstrapEnrollToken;
@@ -72,21 +110,101 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
     max_uses: z.number().int().min(1).max(10000).nullable().default(1),
     group_id: z.number().int().nullable().default(null),
     profile_id: z.number().int().nullable().default(null),
+    provisioning: z
+      .object({
+        apk_id: z.number().int().nullable().default(null),
+        apk_url: z.string().trim().url().max(2000).nullable().default(null),
+        apk_checksum: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z0-9_-]{43}$/, 'Checksum: SHA-256 of the APK in base64url, 43 characters')
+          .nullable()
+          .default(null),
+        wifi_ssid: z.string().max(64).default(''),
+        wifi_password: z.string().max(128).default(''),
+        wifi_security: z.enum(['WPA', 'WEP', 'NONE']).default('WPA'),
+        leave_system_apps: z.boolean().default(false),
+      })
+      .nullable()
+      .default(null),
   });
 
   app.post('/api/enrollment-tokens', async (req) => {
     const b = NewToken.parse(req.body ?? {});
+    let prov: ProvisioningOptions | null = null;
+    if (b.provisioning) {
+      const pr = b.provisioning;
+      let apk: ProvisioningOptions['apk'] = null;
+      if (pr.apk_id) {
+        const a = (await ctx.db.query('SELECT id, sha256, package_name FROM apks WHERE id = $1', [pr.apk_id]))
+          .rows[0];
+        if (!a) throw new HttpError(404, 'APK not found');
+        if (a.package_name !== FREEKIOSK_PACKAGE) {
+          throw new HttpError(
+            400,
+            `That APK is ${a.package_name || 'unknown'}, not FreeKiosk (${FREEKIOSK_PACKAGE})`,
+          );
+        }
+        apk = { id: a.id, sha256: a.sha256 };
+      }
+      prov = {
+        apk,
+        apk_url: pr.apk_url,
+        apk_checksum: pr.apk_checksum,
+        wifi: pr.wifi_ssid
+          ? { ssid: pr.wifi_ssid, password: pr.wifi_password, security: pr.wifi_security }
+          : null,
+        leave_system_apps: pr.leave_system_apps,
+      };
+      provisioningPayload(ctx.cfg.publicUrl, 'CHECK', prov); // validate before creating the token
+    }
     const token = enrollCode();
     await ctx.db.query(
       `INSERT INTO enrollment_tokens(token_hash, label, created_by, expires_at, max_uses, group_id, profile_id)
        VALUES ($1,$2,$3, now() + make_interval(hours => $4), $5, $6, $7)`,
       [sha256(token), b.label, req.auth?.userId ?? null, b.hours, b.max_uses, b.group_id, b.profile_id],
     );
-    await logActivity(ctx, 'enroll', `Enrollment token${b.label ? ` "${b.label}"` : ''} created`, {
-      actor: actorName(req),
-    });
-    return enrollmentPayload(ctx, token);
+    await logActivity(
+      ctx,
+      'enroll',
+      `Enrollment token${b.label ? ` "${b.label}"` : ''} created${prov ? ' with a setup QR (Device Owner)' : ''}`,
+      { actor: actorName(req) },
+    );
+    const out: Record<string, unknown> = await enrollmentPayload(ctx, token);
+    if (prov) {
+      const payload = JSON.stringify(provisioningPayload(ctx.cfg.publicUrl, token, prov));
+      out.provisioning_payload = payload;
+      out.provisioning_qr_svg = await QRCode.toString(payload, {
+        type: 'svg',
+        margin: 1,
+        errorCorrectionLevel: 'L',
+      });
+    }
+    return out;
   });
+
+  // The setup wizard downloads FreeKiosk without credentials. Only FreeKiosk APKs are served here,
+  // and only to someone who knows both the id and the file's SHA-256.
+  app.get<{ Params: { id: string; sha: string } }>(
+    '/api/v1/provisioning/apk/:id/:sha/',
+    async (req, reply) => {
+      const id = Number(req.params.id);
+      const sha = String(req.params.sha).toLowerCase();
+      if (!Number.isInteger(id) || !/^[0-9a-f]{64}$/.test(sha)) throw new HttpError(404, 'Not found');
+      const a = (
+        await ctx.db.query(
+          'SELECT filename, path, size FROM apks WHERE id = $1 AND sha256 = $2 AND package_name = $3',
+          [id, sha, FREEKIOSK_PACKAGE],
+        )
+      ).rows[0];
+      if (!a) throw new HttpError(404, 'Not found');
+      return reply
+        .type('application/vnd.android.package-archive')
+        .header('Content-Length', a.size)
+        .header('Content-Disposition', `attachment; filename="${a.filename.replace(/"/g, '')}"`)
+        .send(fs.createReadStream(a.path));
+    },
+  );
 
   app.delete('/api/enrollment-tokens/:id', async (req) => {
     const { id } = IdParam.parse(req.params);

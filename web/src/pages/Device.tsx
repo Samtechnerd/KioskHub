@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, type Command, type DeviceDetail, type Group, type Profile } from '../api';
 import { PageHead, useAuth } from '../App';
@@ -18,7 +18,7 @@ import { CommandPanel } from '../components/CommandPanel';
 import { LineChart, type Point } from '../components/Chart';
 import { COMMAND_BY_TYPE } from '../../../src/shared/commands';
 
-type Tab = 'overview' | 'commands' | 'history' | 'screenshots' | 'config' | 'activity' | 'settings';
+type Tab = 'overview' | 'live' | 'commands' | 'history' | 'screenshots' | 'config' | 'activity' | 'settings';
 
 export function DevicePage() {
   useTick(10000);
@@ -44,6 +44,7 @@ export function DevicePage() {
 
   const tabs: [Tab, string][] = [
     ['overview', 'Overview'],
+    ['live', 'Live view'],
     ['commands', isAdmin ? 'Control' : 'Commands'],
     ['history', 'History'],
     ['screenshots', 'Screenshots'],
@@ -89,6 +90,7 @@ export function DevicePage() {
       </div>
 
       {tab === 'overview' && <Overview d={d} isAdmin={isAdmin} goShots={() => setTab('screenshots')} />}
+      {tab === 'live' && <LiveView d={d} isAdmin={isAdmin} />}
       {tab === 'commands' && <Commands d={d} isAdmin={isAdmin} />}
       {tab === 'history' && <History id={d.id} />}
       {tab === 'screenshots' && <Screenshots id={d.id} isAdmin={isAdmin} />}
@@ -809,6 +811,255 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── Live view ───────────────────────────────────────────────────────────────────
+/**
+ * A near-live picture of the screen, pulled from the tablet's own REST API through the server
+ * (LAN bridge), plus its remote keys. The app has no touch injection, so there is no clicking.
+ */
+const LIVE_IDLE_MS = 10 * 60_000;
+const PAD: [string, string][] = [
+  ['', ''],
+  ['up', '▲'],
+  ['', ''],
+  ['left', '◀'],
+  ['select', 'OK'],
+  ['right', '▶'],
+  ['', ''],
+  ['down', '▼'],
+  ['', ''],
+];
+
+function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
+  const { toast } = useUi();
+  const [running, setRunning] = useState(d.online);
+  const [interval, setIntervalMs] = useState(1000);
+  const [src, setSrc] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [stamp, setStamp] = useState<{ at: number; ms: number } | null>(null);
+  const [text, setText] = useState('');
+  const [kbd, setKbd] = useState(false);
+  const lastActivity = useRef(Date.now());
+  const kick = useRef<() => void>(() => {});
+
+  // Frame loop: next request only after the previous frame arrived (never piles up on a slow tablet).
+  useEffect(() => {
+    if (!running) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let url: string | null = null;
+    const frame = async () => {
+      if (stop) return;
+      if (document.hidden) {
+        timer = setTimeout(frame, 1000);
+        return;
+      }
+      if (Date.now() - lastActivity.current > LIVE_IDLE_MS) {
+        setRunning(false);
+        return;
+      }
+      const t0 = performance.now();
+      try {
+        const res = await fetch(`/api/devices/${d.id}/lan/screenshot`, { cache: 'no-store' });
+        if (!res.ok) {
+          const j = await res.json().catch(() => null);
+          throw new Error(j?.error ?? `HTTP ${res.status}`);
+        }
+        const next = URL.createObjectURL(await res.blob());
+        if (stop) return URL.revokeObjectURL(next);
+        if (url) URL.revokeObjectURL(url);
+        url = next;
+        setSrc(next);
+        setError(null);
+        setStamp({ at: Date.now(), ms: Math.round(performance.now() - t0) });
+      } catch (e) {
+        setError((e as Error).message);
+      }
+      if (!stop) timer = setTimeout(frame, interval);
+    };
+    kick.current = () => {
+      clearTimeout(timer);
+      timer = setTimeout(frame, 150);
+    };
+    void frame();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [running, interval, d.id]);
+
+  const send = useCallback(
+    async (body: { key?: string; keyboard?: string; text?: string }) => {
+      lastActivity.current = Date.now();
+      try {
+        await api.post(`/api/devices/${d.id}/lan/remote`, body);
+        kick.current();
+      } catch (e) {
+        toast((e as Error).message, true);
+      }
+    },
+    [d.id, toast],
+  );
+
+  // Keyboard control while the screen area has focus.
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!kbd || !isAdmin) return;
+    const map: Record<string, { key?: string; keyboard?: string }> = {
+      ArrowUp: { key: 'up' },
+      ArrowDown: { key: 'down' },
+      ArrowLeft: { key: 'left' },
+      ArrowRight: { key: 'right' },
+      Enter: { key: 'select' },
+      Escape: { key: 'back' },
+      Backspace: { keyboard: 'backspace' },
+      Tab: { keyboard: 'tab' },
+      ' ': { keyboard: 'space' },
+    };
+    if (map[e.key]) {
+      e.preventDefault();
+      void send(map[e.key]);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      void send({ text: e.key });
+    }
+  };
+
+  const fresh = stamp && Date.now() - stamp.at < Math.max(5000, interval * 3);
+  return (
+    <div className="live-grid">
+      <div className="card">
+        <div className="card-head">
+          <h2>
+            Screen{' '}
+            {running && fresh && (
+              <span className="badge good" style={{ marginLeft: 6 }}>
+                ● live
+              </span>
+            )}
+          </h2>
+          <div className="row" style={{ gap: 6 }}>
+            <select
+              aria-label="Refresh rate"
+              style={{ width: 'auto' }}
+              value={interval}
+              onChange={(e) => setIntervalMs(Number(e.target.value))}
+            >
+              <option value={500}>2 / s</option>
+              <option value={1000}>1 / s</option>
+              <option value={2000}>every 2 s</option>
+              <option value={5000}>every 5 s</option>
+            </select>
+            <button
+              className={`btn sm ${running ? '' : 'primary'}`}
+              onClick={() => {
+                lastActivity.current = Date.now();
+                setRunning(!running);
+              }}
+            >
+              {running ? 'Pause' : 'Start'}
+            </button>
+          </div>
+        </div>
+        <div
+          className={`live-screen ${kbd ? 'kbd' : ''}`}
+          tabIndex={0}
+          onKeyDown={onKey}
+          onPointerMove={() => (lastActivity.current = Date.now())}
+          aria-label="Live screen"
+        >
+          {src ? (
+            <img src={src} alt={`Screen of ${d.name}`} style={{ opacity: running ? 1 : 0.5 }} />
+          ) : (
+            <div className="faint small" style={{ padding: 40, textAlign: 'center' }}>
+              {running ? 'Connecting…' : 'Paused'}
+            </div>
+          )}
+        </div>
+        <div className="card-body small muted" style={{ paddingTop: 8 }}>
+          {error ? (
+            <ErrorBox
+              error={`${error}. Live view needs the tablet's REST API on (Settings › Advanced › REST API) and this server able to reach ${d.ip_address ?? 'its IP'} on the LAN. The Screenshot button still works through the cloud (up to 30 s).`}
+            />
+          ) : stamp ? (
+            `Frame ${ago(new Date(stamp.at).toISOString())} · ${stamp.ms} ms from the tablet · pauses after 10 min without activity`
+          ) : (
+            'Pulled from the tablet over the LAN while this tab is open.'
+          )}
+        </div>
+      </div>
+
+      {isAdmin && (
+        <div className="card card-body stack">
+          <h2 style={{ margin: 0 }}>Remote</h2>
+          <p className="faint small" style={{ margin: 0 }}>
+            The app accepts keys and text, not taps: move with the arrows, OK to activate.
+          </p>
+          <div className="dpad">
+            {PAD.map(([k, l], i) =>
+              k ? (
+                <button key={i} className="btn" onClick={() => void send({ key: k })} aria-label={k}>
+                  {l}
+                </button>
+              ) : (
+                <span key={i} />
+              ),
+            )}
+          </div>
+          <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+            <button className="btn sm" onClick={() => void send({ key: 'back' })}>
+              Back
+            </button>
+            <button className="btn sm" onClick={() => void send({ key: 'home' })}>
+              Home
+            </button>
+            <button className="btn sm" onClick={() => void send({ key: 'menu' })}>
+              Menu
+            </button>
+          </div>
+          <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+            {(
+              [
+                ['enter', 'Enter'],
+                ['backspace', '⌫'],
+                ['tab', 'Tab'],
+                ['escape', 'Esc'],
+                ['volumedown', 'Vol −'],
+                ['volumeup', 'Vol +'],
+              ] as const
+            ).map(([k, l]) => (
+              <button key={k} className="btn sm" onClick={() => void send({ keyboard: k })}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <form
+            className="row"
+            style={{ gap: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!text) return;
+              void send({ text }).then(() => setText(''));
+            }}
+          >
+            <input
+              style={{ flex: 1, minWidth: 120 }}
+              placeholder="Type into the focused field"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={500}
+            />
+            <button className="btn primary">Type</button>
+          </form>
+          <label className="row small" style={{ gap: 6 }}>
+            <input type="checkbox" checked={kbd} onChange={(e) => setKbd(e.target.checked)} />
+            Use my keyboard: click the screen, then arrows, Enter = OK, Esc = back, letters type
+          </label>
+        </div>
+      )}
     </div>
   );
 }

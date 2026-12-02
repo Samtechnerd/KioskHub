@@ -416,6 +416,15 @@ interface EnrollResult {
   server_url: string;
   qr_svg: string;
   adb_command: string;
+  provisioning_payload?: string;
+  provisioning_qr_svg?: string;
+}
+
+interface ApkRow {
+  id: number;
+  package_name: string;
+  version_name: string;
+  filename: string;
 }
 
 export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupId?: number }) {
@@ -429,6 +438,19 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
   const [uses, setUses] = useState('1');
   const [res, setRes] = useState<EnrollResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Factory-reset setup QR (Device Owner)
+  const apks = useApi<ApkRow[]>('/api/apks');
+  const fkApks = (apks.data ?? []).filter((a) => a.package_name === 'com.freekiosk');
+  const [setup, setSetup] = useState(false);
+  const [apkSrc, setApkSrc] = useState<'upload' | 'url'>('upload');
+  const [apkId, setApkId] = useState('');
+  const [apkUrl, setApkUrl] = useState('');
+  const [checksum, setChecksum] = useState('');
+  const [ssid, setSsid] = useState('');
+  const [wifiPw, setWifiPw] = useState('');
+  const [wifiSec, setWifiSec] = useState<'WPA' | 'WEP' | 'NONE'>('WPA');
+  const [keepApps, setKeepApps] = useState(false);
+  const [view, setView] = useState<'app' | 'setup'>('app');
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -441,8 +463,20 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
           max_uses: uses === '' ? null : Number(uses),
           group_id: gid ? Number(gid) : null,
           profile_id: pid ? Number(pid) : null,
+          provisioning: setup
+            ? {
+                apk_id: apkSrc === 'upload' && apkId ? Number(apkId) : null,
+                apk_url: apkSrc === 'url' ? apkUrl : null,
+                apk_checksum: apkSrc === 'url' ? checksum : null,
+                wifi_ssid: ssid,
+                wifi_password: wifiPw,
+                wifi_security: wifiSec,
+                leave_system_apps: keepApps,
+              }
+            : null,
         }),
       );
+      setView(setup ? 'setup' : 'app');
     } catch (err: any) {
       setError(err.message);
     }
@@ -451,7 +485,7 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
   const localhost = info.data && /\/\/(localhost|127\.)/.test(info.data.public_url);
 
   return (
-    <Modal title="Add a device" onClose={onClose} wide={!!res}>
+    <Modal title="Add a device" onClose={onClose} wide={!!res || setup}>
       {!res ? (
         <form className="stack" onSubmit={create}>
           <p className="muted" style={{ margin: 0 }}>
@@ -507,6 +541,118 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
               <input type="number" min={1} value={uses} onChange={(e) => setUses(e.target.value)} />
             </label>
           </div>
+          <label className="row" style={{ gap: 8 }}>
+            <input type="checkbox" checked={setup} onChange={(e) => setSetup(e.target.checked)} />
+            <span>
+              Also make a <b>factory-reset setup QR</b>{' '}
+              <span className="hint">
+                installs FreeKiosk as Device Owner and enrolls it, from Android's setup wizard
+              </span>
+            </span>
+          </label>
+          {setup && (
+            <div className="stack" style={{ paddingLeft: 24 }}>
+              <div className="row" style={{ gap: 6 }}>
+                <button
+                  type="button"
+                  className={`btn sm ${apkSrc === 'upload' ? 'primary' : ''}`}
+                  onClick={() => setApkSrc('upload')}
+                >
+                  FreeKiosk APK uploaded here
+                </button>
+                <button
+                  type="button"
+                  className={`btn sm ${apkSrc === 'url' ? 'primary' : ''}`}
+                  onClick={() => setApkSrc('url')}
+                >
+                  APK URL + checksum
+                </button>
+              </div>
+              {apkSrc === 'upload' ? (
+                fkApks.length === 0 ? (
+                  <div className="warn-box small">
+                    No FreeKiosk APK uploaded yet. Download the release APK from the FreeKiosk GitHub releases
+                    page and upload it in <Link to="/apks">Apps (APK)</Link>; KioskHub then serves it to the
+                    setup wizard and fills in its checksum.
+                  </div>
+                ) : (
+                  <label className="field">
+                    FreeKiosk version
+                    <select value={apkId} onChange={(e) => setApkId(e.target.value)} required>
+                      <option value="">Choose…</option>
+                      {fkApks.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.version_name || a.filename}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              ) : (
+                <div className="form-grid">
+                  <label className="field">
+                    APK download URL
+                    <input
+                      type="url"
+                      value={apkUrl}
+                      onChange={(e) => setApkUrl(e.target.value)}
+                      placeholder="https://github.com/…/freekiosk-v2.1.0.apk"
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    Checksum <span className="hint">SHA-256, base64url</span>
+                    <input
+                      className="mono"
+                      value={checksum}
+                      onChange={(e) => setChecksum(e.target.value)}
+                      required
+                      pattern="[A-Za-z0-9_-]{43}"
+                    />
+                  </label>
+                </div>
+              )}
+              <div className="form-grid">
+                <label className="field">
+                  Wi-Fi name <span className="hint">optional</span>
+                  <input value={ssid} onChange={(e) => setSsid(e.target.value)} />
+                </label>
+                {ssid && (
+                  <>
+                    <label className="field">
+                      Security
+                      <select value={wifiSec} onChange={(e) => setWifiSec(e.target.value as typeof wifiSec)}>
+                        <option value="WPA">WPA / WPA2</option>
+                        <option value="WEP">WEP</option>
+                        <option value="NONE">Open</option>
+                      </select>
+                    </label>
+                    {wifiSec !== 'NONE' && (
+                      <label className="field">
+                        Wi-Fi password
+                        <input
+                          type="password"
+                          value={wifiPw}
+                          onChange={(e) => setWifiPw(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+              </div>
+              <label className="row small" style={{ gap: 6 }}>
+                <input type="checkbox" checked={keepApps} onChange={(e) => setKeepApps(e.target.checked)} />
+                Keep the manufacturer's system apps enabled
+              </label>
+              {!info.data?.https && (
+                <div className="faint small">
+                  PUBLIC_URL is http: the setup wizard checks the APK against its checksum, but some Android
+                  builds only download over https.
+                </div>
+              )}
+            </div>
+          )}
           <div className="warn-box small">
             Enrolling resets the tablet's local FreeKiosk settings; it then takes its configuration from here.
           </div>
@@ -518,43 +664,97 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
           </div>
         </form>
       ) : (
-        <div className="grid two" style={{ alignItems: 'start' }}>
-          <div className="stack">
-            <div className="qr" dangerouslySetInnerHTML={{ __html: res.qr_svg }} />
-            <div className="token-code">{res.token}</div>
-          </div>
-          <div className="stack small">
-            <div>
-              <h3>On the tablet</h3>
-              <ol style={{ margin: 0, paddingLeft: 18 }}>
-                <li>Open FreeKiosk settings (tap the corner 5 times, enter the PIN).</li>
-                <li>
-                  Go to <b>Advanced → Cloud Management</b>.
-                </li>
-                <li>Tap the QR icon and scan this code. It fills both the server address and the code.</li>
-                <li>Tap Enroll. The device appears here within seconds.</li>
-              </ol>
-            </div>
-            <div>
-              <h3>Or type it in</h3>
-              <dl className="kv">
-                <dt>Server</dt>
-                <dd className="mono">{res.server_url}</dd>
-                <dt>Code</dt>
-                <dd className="mono">{res.token}</dd>
-              </dl>
-            </div>
-            <div>
-              <h3>Or over ADB</h3>
-              <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{res.adb_command}</pre>
-            </div>
-            <div className="muted">The code is shown only now. It stays valid for {hours} hours.</div>
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn primary" onClick={onClose}>
-                Done
+        <div className="stack">
+          {res.provisioning_qr_svg && (
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                className={`btn sm ${view === 'setup' ? 'primary' : ''}`}
+                onClick={() => setView('setup')}
+              >
+                New / factory-reset tablet
+              </button>
+              <button className={`btn sm ${view === 'app' ? 'primary' : ''}`} onClick={() => setView('app')}>
+                FreeKiosk already installed
               </button>
             </div>
-          </div>
+          )}
+          {view === 'setup' && res.provisioning_qr_svg ? (
+            <div className="grid two" style={{ alignItems: 'start' }}>
+              <div className="qr large" dangerouslySetInnerHTML={{ __html: res.provisioning_qr_svg }} />
+              <div className="stack small">
+                <h3 style={{ margin: 0 }}>On a new or factory-reset tablet</h3>
+                <ol style={{ margin: 0, paddingLeft: 18 }}>
+                  <li>On the first setup screen (language / "Hi there"), tap the same spot 6 times.</li>
+                  <li>The QR reader opens (it may first ask to connect to Wi-Fi). Scan this code.</li>
+                  <li>
+                    Android downloads FreeKiosk, makes it <b>Device Owner</b> and finishes setup. FreeKiosk
+                    then enrolls itself here.
+                  </li>
+                </ol>
+                <div className="warn-box">
+                  This code contains the enrollment code
+                  {ssid && wifiSec !== 'NONE' ? ' and the Wi-Fi password' : ''} in plain text. Treat a
+                  printout like a password.
+                </div>
+                <div className="faint">
+                  Device Owner can only be set during the initial setup, so the tablet must be new or factory
+                  reset. Some devices (e.g. Amazon Fire) don't support it.
+                </div>
+                <details>
+                  <summary>Payload</summary>
+                  <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                    {JSON.stringify(JSON.parse(res.provisioning_payload ?? '{}'), null, 2)}
+                  </pre>
+                </details>
+                <div className="row" style={{ justifyContent: 'flex-end' }}>
+                  <button className="btn primary" onClick={onClose}>
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid two" style={{ alignItems: 'start' }}>
+              <div className="stack">
+                <div className="qr" dangerouslySetInnerHTML={{ __html: res.qr_svg }} />
+                <div className="token-code">{res.token}</div>
+              </div>
+              <div className="stack small">
+                <div>
+                  <h3>On the tablet</h3>
+                  <ol style={{ margin: 0, paddingLeft: 18 }}>
+                    <li>Open FreeKiosk settings (tap the corner 5 times, enter the PIN).</li>
+                    <li>
+                      Go to <b>Advanced → Cloud Management</b>.
+                    </li>
+                    <li>
+                      Tap the QR icon and scan this code. It fills both the server address and the code.
+                    </li>
+                    <li>Tap Enroll. The device appears here within seconds.</li>
+                  </ol>
+                </div>
+                <div>
+                  <h3>Or type it in</h3>
+                  <dl className="kv">
+                    <dt>Server</dt>
+                    <dd className="mono">{res.server_url}</dd>
+                    <dt>Code</dt>
+                    <dd className="mono">{res.token}</dd>
+                  </dl>
+                </div>
+                <div>
+                  <h3>Or over ADB</h3>
+                  <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{res.adb_command}</pre>
+                </div>
+                <div className="muted">The code is shown only now. It stays valid for {hours} hours.</div>
+                <div className="row" style={{ justifyContent: 'flex-end' }}>
+                  <button className="btn primary" onClick={onClose}>
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </Modal>

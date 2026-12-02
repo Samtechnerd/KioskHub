@@ -12,9 +12,9 @@ on your own machine: no cloud account and no per-device fee.
 
 ![Devices](docs/screenshots/devices.png)
 
-| Device detail                             | History                                           | Phone                                                      |
+| Live view                                 | History                                           | Phone                                                      |
 | ----------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
-| ![Device](docs/screenshots/device.png)    | ![History](docs/screenshots/device-history.png)   | <img src="docs/screenshots/devices-mobile.png" width="220"> |
+| ![Live view](docs/screenshots/device-live.png) | ![History](docs/screenshots/device-history.png)   | <img src="docs/screenshots/devices-mobile.png" width="220"> |
 
 _Screenshots show the built-in simulator, not real tablets._
 
@@ -22,11 +22,16 @@ _Screenshots show the built-in simulator, not real tablets._
 
 - **Enrollment**: a QR code to scan from the app's Cloud Management screen, or a code to type, or one ADB
   command. Tokens can be single-use or reusable, can expire, and can pre-assign a group or profile.
+- **Factory-reset setup QR**: scanned from Android's setup wizard, it installs FreeKiosk as **Device Owner**,
+  optionally joins Wi-Fi, and enrolls the tablet. No ADB needed.
 - **Live device list**: online/offline, battery and charging, Wi-Fi signal, current URL, screen state,
   storage, memory, uptime and app version, updated as heartbeats arrive.
 - **Remote commands** on one device, a selection, a group or the whole fleet. Reload, change URL, screen
   on/off, wake, brightness, volume*, message, text to speech, play sound, run JavaScript, launch an app,
   add Wi-Fi, lock/unlock kiosk mode, set PIN, reboot**, clear cache.
+- **Live view and remote**: a near-live picture of the screen (up to 2 frames/s) with remote keys (arrows,
+  OK, back, home) and typing, through the tablet's local REST API on the LAN*. The app has no touch
+  input, so taps aren't possible.
 - **Screenshots** on demand, plus optional automatic thumbnails.
 - **History graphs** of battery, Wi-Fi, storage, memory, uptime and brightness (6 h to 30 days).
 - **Groups and bulk actions.**
@@ -42,8 +47,8 @@ _Screenshots show the built-in simulator, not real tablets._
 - **Activity log** with CSV export.
 - **Simulator**: fake tablets to try everything without hardware.
 
-\* Volume has no cloud command in the app. KioskHub sets it through the tablet's local REST API when the
-server can reach the tablet on the LAN ("LAN bridge", on by default when the app's REST API is enabled).
+\* Volume and live view have no cloud equivalent in the app. KioskHub uses the tablet's local REST API for them,
+when it is enabled on the tablet and the server can reach the tablet on the LAN ("LAN bridge").
 \*\* Reboot and APK installs need FreeKiosk to be **Device Owner**. APK installs also need KioskHub served
 over **HTTPS**; this is an Android/app rule.
 
@@ -99,6 +104,11 @@ its `https://` address. Session cookies then get the `Secure` flag, and APK inst
 
    **Note:** the app resets its own local settings when it enrolls, as it does with any server. Set them again
    from KioskHub afterwards, for example with a profile.
+
+**New or factory-reset tablet (Device Owner):** upload the FreeKiosk release APK in **Apps (APK)**, then in
+**Add device** tick _Also make a factory-reset setup QR_. On the tablet's first setup screen, tap the same spot
+6 times to open the QR reader and scan the code. Android installs FreeKiosk as Device Owner, and it enrolls
+itself. Device Owner is needed for reboot, true screen-off and silent APK installs.
 
 ADB (the device must have the app installed; the PIN is the app's current PIN):
 

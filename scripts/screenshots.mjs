@@ -62,11 +62,22 @@ await shot('devices', '/');
 await shot('devices-mobile', '/', { width: 390, height: 844, mobile: true });
 if (first) {
   await shot('device', `/devices/${first}`);
+  await shot('device-live', `/devices/${first}`, { after: clickTab('Live view') });
   await shot('device-history', `/devices/${first}`, { after: clickTab('History') });
   await shot('device-control', `/devices/${first}`, { after: clickTab('Control') });
   await shot('device-config', `/devices/${first}`, { after: clickTab('Configuration') });
   await shot('device-mobile', `/devices/${first}`, { width: 390, height: 844, mobile: true });
 }
+await shot('enroll-setup-qr', '/', {
+  after: async () => {
+    await page.evaluate(() =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Add device'))?.click(),
+    );
+    await new Promise((r) => setTimeout(r, 500));
+    await page.evaluate(() => document.querySelector('.modal input[type=checkbox]')?.click());
+    await new Promise((r) => setTimeout(r, 500));
+  },
+});
 for (const p of ['groups', 'profiles', 'apks', 'schedules', 'alerts', 'activity', 'users', 'settings'])
   await shot(p, `/${p}`);
 

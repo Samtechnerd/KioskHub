@@ -31,6 +31,8 @@ Errors are JSON, `{"error": "message"}`, with a 4xx or 5xx status.
 | `DELETE /api/devices/:id`         | The device unenrolls at its next heartbeat. `?now=1` forgets it at once (the tablet stays configured).                                           |
 | `GET /api/devices/:id/history`    | `?hours=24` (1 to 2160). Telemetry samples (battery, charging, Wi-Fi, storage, memory, uptime, screen, brightness).                              |
 | `GET /api/devices/:id/screenshots` | Screenshot list. The image is at `GET /api/screenshots/:sid` (PNG).                                                                             |
+| `GET /api/devices/:id/lan/screenshot` | The current screen as an image, straight from the tablet (LAN bridge). Used by the live view. |
+| `POST /api/devices/:id/lan/remote` | `{key}` (`up` `down` `left` `right` `select` `back` `home` `menu` `playpause`), `{keyboard}` (a key name such as `enter`, `backspace`, `volumeup`, `a`) or `{text}`. Admin only. |
 | `GET /api/devices/:id/lan/status` | Checks the LAN bridge (the tablet's local REST API).                                                                                             |
 
 ## Commands
@@ -75,7 +77,7 @@ The answer is `{"commands": [{id, device_id, status, …}]}`. Follow progress wi
 
 | Path                                                     | Notes                                                                                                                                                    |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET/POST /api/enrollment-tokens`, `DELETE …/:id`        | POST `{label?, max_uses?, hours?, group_id?, profile_id?}` returns `token`, `qr_payload`, `qr_svg`, `adb_command`.                                       |
+| `GET/POST /api/enrollment-tokens`, `DELETE …/:id`        | POST `{label?, max_uses?, hours?, group_id?, profile_id?, provisioning?}` returns `token`, `qr_payload`, `qr_svg`, `adb_command`. With `provisioning: {apk_id \| apk_url + apk_checksum, wifi_ssid?, wifi_password?, wifi_security?, leave_system_apps?}` it also returns `provisioning_payload` and `provisioning_qr_svg` (Android setup-wizard QR, Device Owner). |
 | `GET/POST /api/groups`, `PUT/DELETE …/:id`               | `{name, profile_id?}`. `POST /api/groups/:id/members` `{device_ids}` moves devices into the group.                                                        |
 | `GET/POST /api/profiles`, `PUT/DELETE …/:id`             | `{name, description?, config: {...partial app settings}, pin?}`. `pin`: omit to keep, `""` to clear. `POST /api/profiles/from-device/:deviceId` copies a device. |
 | `GET/POST /api/apks`, `DELETE …/:id`, `GET …/:id/installs` | Upload as multipart `file`. Package and version are read from the APK.                                                                                 |

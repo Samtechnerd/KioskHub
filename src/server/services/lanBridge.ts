@@ -54,6 +54,49 @@ export async function lanRequest(
   return { ok: res.ok, status: res.status, data };
 }
 
+/** Fetch a binary resource (the screenshot) from the tablet. */
+export async function lanFetchBinary(
+  ctx: Ctx,
+  t: LanTarget,
+  path: string,
+): Promise<{ ok: boolean; status: number; type: string; body: Buffer }> {
+  const res = await fetch(`${t.baseUrl}${path}`, {
+    headers: t.apiKey ? { 'X-Api-Key': t.apiKey } : {},
+    signal: AbortSignal.timeout(ctx.cfg.lanBridgeTimeoutMs),
+  });
+  return {
+    ok: res.ok,
+    status: res.status,
+    type: res.headers.get('content-type') ?? 'application/octet-stream',
+    body: Buffer.from(await res.arrayBuffer()),
+  };
+}
+
+/** D-pad style keys of the app's REST API (`/api/remote/<key>`). */
+export const REMOTE_KEYS = ['up', 'down', 'left', 'right', 'select', 'back', 'home', 'menu', 'playpause'];
+
+/** Map a live-view remote action to the tablet's REST API call. Returns null when not allowed. */
+export function remoteRequest(a: {
+  key?: string;
+  keyboard?: string;
+  text?: string;
+}): { method: 'GET' | 'POST'; path: string; body?: unknown } | null {
+  if (a.key !== undefined) {
+    return REMOTE_KEYS.includes(a.key) ? { method: 'POST', path: `/api/remote/${a.key}` } : null;
+  }
+  if (a.keyboard !== undefined) {
+    return /^[a-z0-9]{1,12}$/.test(a.keyboard)
+      ? { method: 'POST', path: `/api/remote/keyboard/${a.keyboard}` }
+      : null;
+  }
+  if (a.text !== undefined) {
+    return a.text.length > 0 && a.text.length <= 500
+      ? { method: 'POST', path: '/api/remote/text', body: { text: a.text } }
+      : null;
+  }
+  return null;
+}
+
 export async function runLanCommand(
   ctx: Ctx,
   commandId: string,

@@ -11,7 +11,7 @@ import { COMMANDS } from '../../shared/commands.js';
 import { createCommands, completeCommand } from '../services/commands.js';
 import { effectiveOverlay } from '../services/deviceConfig.js';
 import { isPlainObject } from '../configMerge.js';
-import { lanRequest, lanTarget } from '../services/lanBridge.js';
+import { lanFetchBinary, lanRequest, lanTarget, remoteRequest } from '../services/lanBridge.js';
 
 const Uuid = z.string().uuid();
 
@@ -269,5 +269,57 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     } catch (e) {
       return { reachable: false, error: (e as Error).message };
     }
+  });
+
+  // ── Live view (LAN bridge): the tablet's own screenshot endpoint, and its remote keys ──
+  app.get<{ Params: { id: string } }>('/api/devices/:id/lan/screenshot', async (req, reply) => {
+    const id = Uuid.parse(req.params.id);
+    const t = await lanTarget(ctx, id);
+    if ('error' in t) throw new HttpError(409, t.error);
+    let r;
+    try {
+      r = await lanFetchBinary(ctx, t, '/api/screenshot');
+    } catch (e) {
+      throw new HttpError(502, `Cannot reach the tablet on the LAN: ${(e as Error).message}`);
+    }
+    if (!r.ok) {
+      const msg =
+        r.status === 401 || r.status === 403 ? 'The tablet refused the REST API key' : `HTTP ${r.status}`;
+      throw new HttpError(502, `Tablet screenshot failed: ${msg}`);
+    }
+    if (!r.type.startsWith('image/')) throw new HttpError(502, 'The tablet did not send an image');
+    return reply.header('Cache-Control', 'no-store').type(r.type).send(r.body);
+  });
+
+  const lastRemoteLog = new Map<string, number>();
+  app.post<{ Params: { id: string } }>('/api/devices/:id/lan/remote', async (req) => {
+    const id = Uuid.parse(req.params.id);
+    const body = z
+      .object({ key: z.string().optional(), keyboard: z.string().optional(), text: z.string().optional() })
+      .parse(req.body);
+    const call = remoteRequest(body);
+    if (!call) throw new HttpError(400, 'Unknown remote action');
+    const t = await lanTarget(ctx, id);
+    if ('error' in t) throw new HttpError(409, t.error);
+    // One activity entry per user and device per 15 minutes; typed text is never logged.
+    const logKey = `${id}:${req.auth?.userId ?? req.auth?.tokenId ?? ''}`;
+    if (Date.now() - (lastRemoteLog.get(logKey) ?? 0) > 15 * 60_000) {
+      lastRemoteLog.set(logKey, Date.now());
+      await logActivity(ctx, 'command', 'Remote control used in live view', {
+        deviceId: id,
+        actor: actorName(req),
+      });
+    }
+    let r;
+    try {
+      r = await lanRequest(ctx, t, call.method, call.path, call.body);
+    } catch (e) {
+      throw new HttpError(502, `Cannot reach the tablet on the LAN: ${(e as Error).message}`);
+    }
+    if (!r.ok) {
+      const d = r.data as { error?: string } | null;
+      throw new HttpError(502, d?.error ? `Tablet: ${d.error}` : `Tablet answered HTTP ${r.status}`);
+    }
+    return { ok: true };
   });
 }
