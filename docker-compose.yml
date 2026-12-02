@@ -1,0 +1,103 @@
+# KioskHub — self-hosted fleet management for Android kiosks (compatible with the FreeKiosk app).
+#
+# Works as-is as a Portainer stack (Stacks > Add stack > Web editor): it only uses a published image.
+# Set the variables below in Portainer's "Environment variables" section or in a .env file.
+#
+#   docker compose up -d                       # app + database
+#   docker compose --profile mqtt up -d        # + bundled Mosquitto broker
+#   docker compose --profile sim up -d         # + fake tablets for demos
+name: kioskhub
+
+services:
+  app:
+    image: ${KIOSKHUB_IMAGE:-ghcr.io/OWNER/kioskhub:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${KIOSKHUB_PORT:-8095}:8080"
+    environment:
+      DATABASE_URL: postgres://kioskhub:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/kioskhub
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET (a long random string)}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8095}
+      ORG_NAME: ${ORG_NAME:-KioskHub}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      BOOTSTRAP_ENROLL_TOKEN: ${BOOTSTRAP_ENROLL_TOKEN:-}
+      OFFLINE_AFTER_SECONDS: ${OFFLINE_AFTER_SECONDS:-90}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MQTT_URL: ${MQTT_URL:-}
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_BASE_TOPIC: ${MQTT_BASE_TOPIC:-kioskhub}
+      MQTT_DISCOVERY_PREFIX: ${MQTT_DISCOVERY_PREFIX:-homeassistant}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - kioskhub-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kioskhub
+      POSTGRES_USER: kioskhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - kioskhub-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kioskhub -d kioskhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Optional MQTT broker for Home Assistant (skip it if you already run one: set MQTT_URL instead).
+  mosquitto:
+    image: eclipse-mosquitto:2
+    profiles: ["mqtt"]
+    restart: unless-stopped
+    ports:
+      - "${MQTT_HOST_PORT:-1884}:1883"
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    volumes:
+      - kioskhub-mosquitto:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Fake tablets that speak the FreeKiosk cloud protocol, for demos and development.
+  simulator:
+    image: ${KIOSKHUB_IMAGE:-ghcr.io/OWNER/kioskhub:latest}
+    profiles: ["sim"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    command: ["node", "dist/sim/index.js"]
+    environment:
+      SIM_SERVER_URL: http://app:8080
+      SIM_ENROLL_TOKEN: ${BOOTSTRAP_ENROLL_TOKEN:?set BOOTSTRAP_ENROLL_TOKEN to run the simulator}
+      SIM_DEVICES: ${SIM_DEVICES:-4}
+      SIM_STATE_DIR: /data
+    volumes:
+      - kioskhub-sim:/data
+
+volumes:
+  kioskhub-data:
+  kioskhub-db:
+  kioskhub-mosquitto:
+  kioskhub-sim:

@@ -1,0 +1,85 @@
+import type { Ctx } from '../context.js';
+import { CONFIG_PATHS, getPath } from '../configMerge.js';
+import { completeCommand } from './commands.js';
+
+/**
+ * LAN bridge: a few actions have no cloud command in the app (volume). When the tablet's local
+ * REST API is on and reachable from this server, KioskHub calls it with the REST key the app
+ * reported in its heartbeat (stored encrypted).
+ */
+export interface LanTarget {
+  baseUrl: string;
+  apiKey: string | null;
+}
+
+export async function lanTarget(ctx: Ctx, deviceId: string): Promise<LanTarget | { error: string }> {
+  const { rows } = await ctx.db.query(
+    'SELECT ip_address, reported_config, rest_api_key_enc, lan_bridge FROM devices WHERE id = $1',
+    [deviceId],
+  );
+  const d = rows[0];
+  if (!d) return { error: 'Device not found' };
+  if (!d.lan_bridge) return { error: 'LAN bridge is disabled for this device' };
+  if (!d.ip_address) return { error: 'Device IP address unknown' };
+  if (getPath(d.reported_config, CONFIG_PATHS.restApiEnabled) !== true) {
+    return { error: 'The local REST API is off on this device (Settings > Advanced > REST API)' };
+  }
+  const port = Number(getPath(d.reported_config, CONFIG_PATHS.restApiPort) ?? 8080) || 8080;
+  return { baseUrl: `http://${d.ip_address}:${port}`, apiKey: ctx.box.decrypt(d.rest_api_key_enc) };
+}
+
+export async function lanRequest(
+  ctx: Ctx,
+  t: LanTarget,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const res = await fetch(`${t.baseUrl}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(t.apiKey ? { 'X-Api-Key': t.apiKey } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(ctx.cfg.lanBridgeTimeoutMs),
+  });
+  const text = await res.text();
+  let data: unknown = text;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    /* not JSON */
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function runLanCommand(
+  ctx: Ctx,
+  commandId: string,
+  deviceId: string,
+  type: string,
+  params: Record<string, unknown>,
+): Promise<void> {
+  const t = await lanTarget(ctx, deviceId);
+  if ('error' in t) {
+    await completeCommand(ctx, commandId, 'error', null, t.error);
+    return;
+  }
+  await ctx.db.query(`UPDATE commands SET status = 'sent', sent_at = now() WHERE id = $1`, [commandId]);
+  try {
+    let r;
+    switch (type) {
+      case 'set_volume':
+        r = await lanRequest(ctx, t, 'POST', '/api/volume', { value: Number(params.value) });
+        break;
+      default:
+        await completeCommand(ctx, commandId, 'error', null, `No LAN handler for ${type}`);
+        return;
+    }
+    if (r.ok) await completeCommand(ctx, commandId, 'success', r.data, null);
+    else await completeCommand(ctx, commandId, 'error', r.data, `Device answered HTTP ${r.status}`);
+  } catch (e) {
+    await completeCommand(ctx, commandId, 'error', null, `Cannot reach the device on the LAN: ${(e as Error).message}`);
+  }
+}

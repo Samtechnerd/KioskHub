@@ -1,0 +1,18 @@
+# Local development: build the image from this folder instead of pulling it.
+# `docker compose` loads this file automatically next to docker-compose.yml; Portainer's
+# web editor does not, so the main file stays pull-only.
+services:
+  app:
+    image: kioskhub:local
+    build:
+      context: .
+      args:
+        VERSION: ${KIOSKHUB_VERSION:-0.1.0-local}
+    pull_policy: build
+  simulator:
+    image: kioskhub:local
+    pull_policy: never
+  db:
+    # Reachable from the host for `npm run dev` and `npm test` (loopback only).
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-55432}:5432"
