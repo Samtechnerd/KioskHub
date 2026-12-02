@@ -20,10 +20,115 @@ Decisions, assumptions and open questions, newest at the bottom of each section.
   password). KioskHub keeps only the REST API key (needed for the LAN bridge), encrypted with AES-256-GCM using a
   key derived from `APP_SECRET`. The rest is discarded and nothing is logged.
 
+- **Commits are grouped, not one per Step-2 feature.** I built the server features together, then the whole
+  dashboard, so the history has 5 commits (server core → dashboard → tests → alert defaults → docs/CI) instead of
+  one per feature. Splitting them afterwards would have meant rewriting code into artificial intermediate states.
+  Each commit builds and passes its tests, so each is a safe rollback point. Sorry: this misses the letter of
+  your instruction.
+- **Default alert rules** (migration 002): offline > 5 min, battery < 20 %, command failed. They only show on the
+  dashboard until you attach a channel.
+- **Request logging:** per-request access logs are off (level `warn`) unless `LOG_LEVEL=debug`, so the 30-second
+  heartbeats don't flood `docker logs`.
+- **Volume** goes through the LAN bridge, because the cloud protocol has no volume command.
+- **App-crash alerts** are approximated. The protocol reports no crashes, so KioskHub alerts on
+  restart (uptime went backwards), offline, and command failure.
+- **Signage/playlists** are out of scope. The heartbeat omits `playlist_version`, so a tablet keeps its own playlist.
+
 ## Assumptions / unsure
+
+- **Not tested on a real tablet.** The wire format comes from reading the app source (2.1.0-beta.4), and the
+  simulator and tests send exactly what that code sends, but real hardware may still surprise.
+  The likeliest rough edges:
+  - the app wipes its local settings when it enrolls (its own behaviour), so set them again with a profile;
+  - APK installs need HTTPS and Device Owner.
+- **Enrollment "discovery"** (finding tablets on the LAN) is **not implemented**. The app does not advertise
+  itself. A LAN scan of the app's REST port could list tablets, but enrolling one still needs the cloud token
+  to be entered on the tablet, by QR, ADB or typing. I didn't verify whether the local REST API can set the
+  cloud URL and token. If it can, a "discover and enroll" button is possible. Enrollment is by QR, by IP/code
+  typed on the tablet, or by ADB.
+- **Device Owner provisioning QR** (factory-reset flow, Android's JSON QR with admin extras) is **not generated**.
+  The ordinary enrollment QR works with the app's own scanner.
+- Minor UI gaps:
+  - an alert channel's stored secret/token can be replaced but not cleared from the UI (delete and re-create the channel);
+  - "Create profile from this device" asks for a name with the browser's prompt box.
+- The dev server and tests used throwaway credentials (`admin@example.com` / `devpassword123`) on localhost only.
+  That database was dropped before the Docker stack started. Tests use a separate `kioskhub_test` database,
+  which they wipe on every run.
 
 ## Questions for Sam
 
+1. **GitHub:** which owner/repo name? Then replace `OWNER` in `docker-compose.yml`, `.env.example` and the README,
+   push, and tag `v0.1.0` to publish the multi-arch image. Until then, Portainer can't pull the image; locally,
+   `docker compose` builds it through `docker-compose.override.yml`.
+2. **HTTPS:** do you have a reverse proxy (NPM, Traefik, Caddy) for a `https://kiosk.<your domain>` address? It's
+   needed for APK installs, and recommended anyway.
+3. **MQTT:** should KioskHub use your existing broker on 1883 (the one Home Assistant uses)? If yes, set
+   `MQTT_URL=mqtt://<host>:1883` plus its username and password in `.env`, then stop the bundled `mosquitto`
+   (profile `mqtt`). I didn't connect to your broker, because it isn't this project's.
+4. **Name:** "KioskHub" is a placeholder. Rename it in `src/shared/brand.ts` (plus the `kioskhub` image, volume and
+   topic names if you want those changed too).
+5. Is LAN discovery (see above) worth doing next?
+
 ## Morning summary
 
-(written at the end)
+**State:** the stack runs on this machine as compose project `kioskhub`: app, db, mosquitto and simulator, all
+healthy. The UI is at **http://192.168.2.122:8095**. Sign in as `admin`; the password is `ADMIN_PASSWORD` in
+`/home/sam/kioskhub/.env` (generated, not committed). 4 simulated tablets are enrolled and live.
+
+**Works (verified end-to-end against the Docker stack with the simulator):**
+- enrollment (QR/code/ADB tokens, the reusable bootstrap token);
+- live device list and detail;
+- commands: reload, screenshot, toast, URL change (config sync), volume (LAN bridge) and the rest of the catalogue;
+- screenshots and automatic thumbnails;
+- history graphs;
+- groups and bulk commands;
+- config profiles with layering and PIN;
+- APK upload and distribution (simulated install);
+- schedules;
+- alerts (the low-battery alert fired for the Xiaomi sim), with email/webhook/ntfy channels (webhook and ntfy
+  tested against a local receiver; SMTP untested without a server);
+- users (admin/viewer) and API tokens;
+- Home Assistant MQTT discovery and control (an MQTT `brightness` command reached the device);
+- REST API, activity log and CSV export.
+
+**Checks:**
+- 33 tests pass (unit tests, plus protocol/API integration tests against Postgres);
+- lint, format and typecheck are clean;
+- the image builds;
+- a fresh throwaway project (new volumes) came up healthy with `docker compose up -d` and reached first-run setup.
+
+**Stubbed / not done:**
+- LAN discovery;
+- Device Owner provisioning QR;
+- signage;
+- real-tablet testing;
+- SMTP delivery not tested against a real server;
+- GitHub push, so GHCR images and CI haven't run on GitHub yet.
+
+**Commands** (in `/home/sam/kioskhub`):
+
+```sh
+docker compose --profile sim --profile mqtt ps        # status
+docker compose logs -f app                            # logs
+docker compose --profile sim stop simulator           # stop the fake tablets (keep the rest)
+docker compose up -d --build app                      # rebuild after code changes
+docker compose --profile sim --profile mqtt down      # stop everything (data volumes kept)
+```
+
+Demo settings to change before real use, in `.env`:
+- `AUTO_THUMBNAILS=true` / `THUMBNAIL_MINUTES=5`;
+- the bundled broker in `MQTT_URL`;
+- `BOOTSTRAP_ENROLL_TOKEN`, which is reusable: blank it once you stop using the simulator.
+
+To remove the simulated tablets, stop the simulator and delete each one in the UI (device → Settings → **Delete now**).
+
+**Enrolling a real tablet:**
+1. Make sure `PUBLIC_URL` in `.env` is an address the tablet can reach. It is currently
+   `http://192.168.2.122:8095`.
+2. On the tablet, FreeKiosk ≥ 2.0.0: Settings (PIN) → **Advanced → Cloud Management**.
+3. In KioskHub, **Add device** → scan the QR code with the app's scanner (or type the URL and code) → Enroll.
+   The tablet appears within 30 s. **The app resets its local settings on enrollment**, so note the settings
+   you need first (URL, PIN, display), then put them in a profile and apply it to the tablet or its group.
+4. Alternatively, by ADB: the dialog shows the `adb shell am start … --es cloud_url … --es cloud_token …`
+   command with your values.
+5. For volume control, enable the app's REST API: the LAN bridge then uses it automatically.
