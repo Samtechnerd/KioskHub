@@ -81,6 +81,33 @@ Found on the way:
 - The REST screenshot shows the app only; Android permission pop-ups don't appear in it.
 - Not Device Owner (that needs a wiped device or the setup QR), so reboot and silent installs are untested.
 
+## KioskHub Agent (companion app, 2026-12-02)
+
+Sam asked for taps in live view and said a separate app was fine. FreeKiosk has no touch endpoint (I listed its
+REST routes from the APK), so there are now two levels:
+
+- **Without the agent:** a click on the picture becomes a click on the kiosk *web page* element under it, through
+  FreeKiosk's `/api/js`; a drag or the wheel scrolls. Native screens and Android dialogs can't be tapped.
+- **With KioskHub Agent** (`agent/`): an accessibility service with a small HTTP API on port 8091. Taps anywhere,
+  long press (right-click), swipes, recent apps, notifications, quick settings, and a full-screen live picture
+  that includes Android pop-ups. It also reports the app in front, screen on/off, battery temperature and Wi-Fi.
+
+Decisions and things to know:
+- Plain Java, no AndroidX, built by `agent/build.sh` with aapt2/javac/d8/apksigner: no Gradle download needed.
+  25 KB APK, minimum Android 7, screenshots need Android 11. Package `app.kioskhub.agent`.
+- Pairing is a 16-character code the app shows, typed into KioskHub (device Settings). The agent refuses anything
+  without it and anything from a non-local address. I chose typing the code over a QR flow to keep the app small.
+- The APK is signed with `/media/sam/3TB-A/android-emulator/kioskhub-agent.keystore` (password is the build
+  script's default, `kioskhub-agent`). **Keep that file**: Android refuses updates signed with another key. For
+  GitHub releases, put it in the `AGENT_KEYSTORE_B64` / `AGENT_KEYSTORE_PASS` secrets (release.yml).
+- Android 13+ greys out accessibility for sideloaded apps until "Allow restricted settings" is chosen in App info.
+  The agent's screen explains this. On the emulator (installed with adb) it wasn't needed.
+- KioskHub serves the newest uploaded agent APK without sign-in at `/api/v1/agent/download/`, with a QR in device
+  Settings, so a tablet can fetch it by scanning.
+- Tested on the emulator: pairing, status, full-screen picture, tap, swipe up to the app drawer, Home, and opening
+  FreeKiosk by tapping its icon, all from the dashboard. The emulator's agent is reached through the same
+  forwarder (172.22.0.1:18092).
+
 ## Questions for Sam
 
 1. **GitHub:** which owner/repo name? Then replace `OWNER` in `docker-compose.yml`, `.env.example` and the README,

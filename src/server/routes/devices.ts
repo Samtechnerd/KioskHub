@@ -12,10 +12,13 @@ import { createCommands, completeCommand } from '../services/commands.js';
 import { effectiveOverlay } from '../services/deviceConfig.js';
 import { isPlainObject } from '../configMerge.js';
 import {
+  agentRequest,
+  agentTarget,
   lanFetchBinary,
   lanRequest,
   lanTarget,
   LAN_ADDRESS_RE,
+  normaliseAgentKey,
   remoteRequest,
 } from '../services/lanBridge.js';
 
@@ -67,7 +70,8 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!d) throw new HttpError(404, 'Device not found');
     const extra = (
       await ctx.db.query(
-        `SELECT reported_config, overrides, config_updated_at, android_id, lan_bridge, lan_address,
+        `SELECT reported_config, overrides, config_updated_at, android_id, lan_bridge, lan_address, agent_address,
+                agent_key_enc IS NOT NULL AS has_agent,
                 rest_api_key_enc IS NOT NULL AS has_rest_key, desired_pin_enc IS NOT NULL AS has_pin_override
            FROM devices WHERE id = $1`,
         [id],
@@ -83,25 +87,26 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     };
   });
 
+  const lanAddress = z
+    .string()
+    .trim()
+    .max(260)
+    .transform((v) => v || null)
+    .refine(
+      (v) => v === null || (LAN_ADDRESS_RE.test(v) && Number(LAN_ADDRESS_RE.exec(v)?.[1] ?? 1) <= 65535),
+      { message: 'Address must be a host or host:port, e.g. 192.168.1.50 or 192.168.1.50:8080' },
+    )
+    .nullable()
+    .optional();
   const Patch = z.object({
     name: z.string().trim().min(1).max(100).optional(),
     group_id: z.number().int().nullable().optional(),
     profile_id: z.number().int().nullable().optional(),
     notes: z.string().max(5000).optional(),
     lan_bridge: z.boolean().optional(),
-    lan_address: z
-      .string()
-      .trim()
-      .max(260)
-      .transform((v) => v || null)
-      .refine(
-        (v) => v === null || (LAN_ADDRESS_RE.test(v) && Number(LAN_ADDRESS_RE.exec(v)?.[1] ?? 1) <= 65535),
-        {
-          message: 'LAN address must be a host or host:port, e.g. 192.168.1.50 or 192.168.1.50:8080',
-        },
-      )
-      .nullable()
-      .optional(),
+    lan_address: lanAddress,
+    agent_address: lanAddress,
+    agent_key: z.string().max(40).optional(),
     thumb_auto: z.boolean().optional(),
   });
 
@@ -113,7 +118,19 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!before) throw new HttpError(404, 'Device not found');
     const sets: string[] = [];
     const vals: unknown[] = [id];
-    for (const [k, v] of Object.entries(body)) {
+    const { agent_key, ...cols } = body;
+    if (agent_key !== undefined) {
+      if (agent_key.trim() === '') {
+        sets.push('agent_key_enc = NULL');
+      } else {
+        const k = normaliseAgentKey(agent_key);
+        if (!k)
+          throw new HttpError(400, 'The agent code has 16 letters and digits, like ABCD-EFGH-JKLM-NPQR');
+        vals.push(ctx.box.encrypt(k));
+        sets.push(`agent_key_enc = $${vals.length}`);
+      }
+    }
+    for (const [k, v] of Object.entries(cols)) {
       if (v === undefined) continue;
       vals.push(v);
       sets.push(`${k} = $${vals.length}`);
@@ -293,8 +310,28 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   // ── Live view (LAN bridge): the tablet's own screenshot endpoint, and its remote keys ──
   app.get<{ Params: { id: string } }>('/api/devices/:id/lan/screenshot', async (req, reply) => {
     const id = Uuid.parse(req.params.id);
+    // KioskHub Agent first: a full-screen capture, Android dialogs included. Falls back to the app's own.
+    const agent = await agentTarget(ctx, id);
+    let agentError: string | null = null;
+    if (agent && 'error' in agent) agentError = agent.error;
+    else if (agent) {
+      try {
+        const a = await lanFetchBinary(ctx, agent, '/v1/screenshot');
+        if (a.ok && a.type.startsWith('image/')) {
+          return reply
+            .header('Cache-Control', 'no-store')
+            .header('X-Source', 'agent')
+            .type(a.type)
+            .send(a.body);
+        }
+        agentError =
+          a.status === 401 ? 'The agent refused the code' : `Agent screenshot failed: HTTP ${a.status}`;
+      } catch (e) {
+        agentError = `Cannot reach the agent: ${(e as Error).message}`;
+      }
+    }
     const t = await lanTarget(ctx, id);
-    if ('error' in t) throw new HttpError(409, t.error);
+    if ('error' in t) throw new HttpError(409, agentError ?? t.error);
     let r;
     try {
       r = await lanFetchBinary(ctx, t, '/api/screenshot');
@@ -310,6 +347,31 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     return reply.header('Cache-Control', 'no-store').type(r.type).send(r.body);
   });
 
+  // KioskHub Agent: what it reports (also the "Test" button in device settings).
+  app.get<{ Params: { id: string } }>('/api/devices/:id/agent', async (req) => {
+    const id = Uuid.parse(req.params.id);
+    const t = await agentTarget(ctx, id);
+    if (!t) throw new HttpError(409, 'No agent code saved for this device');
+    if ('error' in t) throw new HttpError(409, t.error);
+    const where = new URL(t.baseUrl).host;
+    try {
+      const info = await lanRequest(ctx, t, 'GET', '/v1/info');
+      if (!info.ok) {
+        throw new HttpError(
+          502,
+          info.status === 401
+            ? 'The agent refused the code: check it in the KioskHub Agent app'
+            : `HTTP ${info.status}`,
+        );
+      }
+      const status = await lanRequest(ctx, t, 'GET', '/v1/status');
+      return { address: where, info: info.data, status: status.ok ? status.data : null };
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(502, `Cannot reach the agent at ${where}: ${(e as Error).message}`);
+    }
+  });
+
   const lastRemoteLog = new Map<string, number>();
   app.post<{ Params: { id: string } }>('/api/devices/:id/lan/remote', async (req) => {
     const id = Uuid.parse(req.params.id);
@@ -319,13 +381,33 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
         keyboard: z.string().optional(),
         text: z.string().optional(),
         tap: z.object({ x: z.number(), y: z.number() }).optional(),
+        long_press: z.object({ x: z.number(), y: z.number() }).optional(),
         scroll: z.object({ x: z.number(), y: z.number(), dx: z.number(), dy: z.number() }).optional(),
+        global: z.string().optional(),
       })
       .parse(req.body);
-    const call = remoteRequest(body);
-    if (!call) throw new HttpError(400, 'Unknown remote action');
-    const t = await lanTarget(ctx, id);
-    if ('error' in t) throw new HttpError(409, t.error);
+    // Taps, swipes, back/home go to KioskHub Agent when the tablet has one; everything else to the app.
+    const agent = await agentTarget(ctx, id);
+    const agentCall = agentRequest(body);
+    const agentOnly = body.long_press !== undefined || body.global !== undefined;
+    let t;
+    let call;
+    if (agent && !('error' in agent) && agentCall) {
+      t = agent;
+      call = agentCall;
+    } else if (agentOnly) {
+      if (!agentCall) throw new HttpError(400, 'Unknown remote action');
+      throw new HttpError(
+        409,
+        agent && 'error' in agent ? agent.error : 'This needs KioskHub Agent on the tablet',
+      );
+    } else {
+      call = remoteRequest(body);
+      if (!call) throw new HttpError(400, 'Unknown remote action');
+      const lt = await lanTarget(ctx, id);
+      if ('error' in lt) throw new HttpError(409, lt.error);
+      t = lt;
+    }
     // One activity entry per user and device per 15 minutes; typed text is never logged.
     const logKey = `${id}:${req.auth?.userId ?? req.auth?.tokenId ?? ''}`;
     if (Date.now() - (lastRemoteLog.get(logKey) ?? 0) > 15 * 60_000) {
@@ -339,7 +421,10 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     try {
       r = await lanRequest(ctx, t, call.method, call.path, call.body);
     } catch (e) {
-      throw new HttpError(502, `Cannot reach the tablet on the LAN: ${(e as Error).message}`);
+      throw new HttpError(
+        502,
+        `Cannot reach the ${t.keyHeader ? 'agent' : 'tablet'} on the LAN: ${(e as Error).message}`,
+      );
     }
     if (!r.ok) {
       const d = r.data as { error?: string } | null;

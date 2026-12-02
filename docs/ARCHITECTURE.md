@@ -88,6 +88,16 @@ The address is the IP the tablet reports, with the app's REST port. When the ser
 emulator, a port forward), a **LAN address** (`host` or `host:port`) set on the device's Settings tab is used instead.
 The app's REST screenshot shows the app only: Android system pop-ups on top of it don't appear in live view.
 
+### KioskHub Agent
+
+`agent/` is a small optional Android app (plain Java, built without Gradle). It is an accessibility service with an
+HTTP API on port 8091: gestures through `dispatchGesture`, back/home/recents through global actions, and full-screen
+captures through `takeScreenshot` (Android 11+). It answers only local addresses and only with its 16-character
+pairing code, which KioskHub stores encrypted. When a device has one paired, live view takes its picture from the
+agent (falling back to FreeKiosk's) and sends taps, swipes, long presses, back and home to it; the other keys and
+typing still go to FreeKiosk. The newest uploaded agent APK is served without sign-in at `/api/v1/agent/download/`
+so a tablet can fetch it from a QR code.
+
 These are the only requests the server initiates towards a tablet. The browser never talks to the tablet itself,
 so the REST key stays on the server.
 
@@ -131,6 +141,7 @@ src/server/
   services/      commands, deviceConfig, telemetry, alerts, notify, scheduler, mqtt, lanBridge
   apk.ts         reads package/version from an APK's binary manifest
 src/sim/         the simulator: N fake tablets speaking the same protocol
+agent/           KioskHub Agent, the optional Android companion app (taps, full-screen live view)
 migrations/      SQL, applied in order at startup under an advisory lock
 web/             the dashboard
 test/            unit tests and API/protocol integration tests (real Postgres)

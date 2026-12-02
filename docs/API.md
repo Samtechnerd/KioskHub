@@ -32,7 +32,9 @@ Errors are JSON, `{"error": "message"}`, with a 4xx or 5xx status.
 | `GET /api/devices/:id/history`    | `?hours=24` (1 to 2160). Telemetry samples (battery, charging, Wi-Fi, storage, memory, uptime, screen, brightness).                              |
 | `GET /api/devices/:id/screenshots` | Screenshot list. The image is at `GET /api/screenshots/:sid` (PNG).                                                                             |
 | `GET /api/devices/:id/lan/screenshot` | The current screen as an image, straight from the tablet (LAN bridge). Used by the live view. |
-| `POST /api/devices/:id/lan/remote` | `{key}` (`up` `down` `left` `right` `select` `back` `home` `menu` `playpause`), `{keyboard}` (a key name such as `enter`, `backspace`, `volumeup`, `a`), `{text}`, `{tap: {x, y}}` or `{scroll: {x, y, dx, dy}}` (fractions of the screen; taps and scrolls act on the kiosk web page). Admin only. |
+| `POST /api/devices/:id/lan/remote` | `{key}` (`up` `down` `left` `right` `select` `back` `home` `menu` `playpause`), `{keyboard}` (a key name such as `enter`, `backspace`, `volumeup`, `a`), `{text}`, `{tap: {x, y}}` or `{scroll: {x, y, dx, dy}}` (fractions of the screen). With KioskHub Agent paired, taps and scrolls act on the whole screen and `{long_press: {x, y}}` and `{global: recents\|notifications\|quick_settings}` work too; without it, taps and scrolls act on the kiosk web page. Admin only. |
+| `GET /api/devices/:id/agent` | KioskHub Agent: address, `info` and `status` (app in front, screen, battery…). `PATCH /api/devices/:id` `{agent_key, agent_address?}` pairs it (`agent_key: ""` unpairs). |
+| `GET /api/agent-download` | Whether a KioskHub Agent APK is uploaded, its download URL (`/api/v1/agent/download/`, no sign-in) and a QR code. |
 | `GET /api/devices/:id/lan/status` | Checks the LAN bridge (the tablet's local REST API).                                                                                             |
 
 ## Commands

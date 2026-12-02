@@ -10,6 +10,8 @@ import { completeCommand } from './commands.js';
 export interface LanTarget {
   baseUrl: string;
   apiKey: string | null;
+  /** Header that carries apiKey: the app's REST API uses X-Api-Key, KioskHub Agent X-Agent-Key. */
+  keyHeader?: string;
 }
 
 export async function lanTarget(ctx: Ctx, deviceId: string): Promise<LanTarget | { error: string }> {
@@ -49,7 +51,7 @@ export async function lanRequest(
     method,
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(t.apiKey ? { 'X-Api-Key': t.apiKey } : {}),
+      ...(t.apiKey ? { [t.keyHeader ?? 'X-Api-Key']: t.apiKey } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(ctx.cfg.lanBridgeTimeoutMs),
@@ -71,7 +73,7 @@ export async function lanFetchBinary(
   path: string,
 ): Promise<{ ok: boolean; status: number; type: string; body: Buffer }> {
   const res = await fetch(`${t.baseUrl}${path}`, {
-    headers: t.apiKey ? { 'X-Api-Key': t.apiKey } : {},
+    headers: t.apiKey ? { [t.keyHeader ?? 'X-Api-Key']: t.apiKey } : {},
     signal: AbortSignal.timeout(ctx.cfg.lanBridgeTimeoutMs),
   });
   return {
@@ -80,6 +82,73 @@ export async function lanFetchBinary(
     type: res.headers.get('content-type') ?? 'application/octet-stream',
     body: Buffer.from(await res.arrayBuffer()),
   };
+}
+
+// ---- KioskHub Agent ------------------------------------------------------------------------------------------
+// The optional companion app (agent/ in this repo). An accessibility service with a small HTTP API on port 8091:
+// taps, swipes, back/home and full-screen screenshots, which the FreeKiosk app can't do.
+
+export const AGENT_PORT = 8091;
+export const GLOBAL_ACTIONS = ['back', 'home', 'recents', 'notifications', 'quick_settings'];
+
+/** Normalise a pairing code as shown in the agent (XXXX-XXXX-XXXX-XXXX); null when it can't be one. */
+export function normaliseAgentKey(v: string): string | null {
+  const k = v.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  return /^[A-HJ-NP-Z2-9]{16}$/.test(k) ? k : null;
+}
+
+/** null: no agent paired with this device. */
+export async function agentTarget(ctx: Ctx, deviceId: string): Promise<LanTarget | { error: string } | null> {
+  const { rows } = await ctx.db.query(
+    'SELECT ip_address, lan_bridge, agent_key_enc, agent_address FROM devices WHERE id = $1',
+    [deviceId],
+  );
+  const d = rows[0];
+  if (!d) return { error: 'Device not found' };
+  if (!d.agent_key_enc) return null;
+  if (!d.lan_bridge) return { error: 'LAN bridge is disabled for this device' };
+  const host = d.agent_address
+    ? lanHostPort(d.agent_address, AGENT_PORT)
+    : d.ip_address
+      ? `${d.ip_address}:${AGENT_PORT}`
+      : null;
+  if (!host) return { error: 'Device IP address unknown' };
+  return { baseUrl: `http://${host}`, apiKey: ctx.box.decrypt(d.agent_key_enc), keyHeader: 'X-Agent-Key' };
+}
+
+const clamp01 = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+
+/** Live-view actions the agent performs; null when the action is not an agent one (or invalid). */
+export function agentRequest(a: {
+  key?: string;
+  tap?: { x: number; y: number };
+  long_press?: { x: number; y: number };
+  scroll?: { x: number; y: number; dx: number; dy: number };
+  global?: string;
+}): { method: 'POST'; path: string; body: unknown } | null {
+  if (a.tap) {
+    const { x, y } = a.tap;
+    return isFraction(x) && isFraction(y) ? { method: 'POST', path: '/v1/tap', body: { x, y } } : null;
+  }
+  if (a.long_press) {
+    const { x, y } = a.long_press;
+    return isFraction(x) && isFraction(y) ? { method: 'POST', path: '/v1/long_press', body: { x, y } } : null;
+  }
+  if (a.scroll) {
+    const { x, y, dx, dy } = a.scroll;
+    if (!(isFraction(x) && isFraction(y) && isDelta(dx) && isDelta(dy))) return null;
+    // Scrolling content by +dy means a finger moving up by dy.
+    return {
+      method: 'POST',
+      path: '/v1/swipe',
+      body: { x1: x, y1: y, x2: clamp01(x - dx), y2: clamp01(y - dy), ms: 300 },
+    };
+  }
+  const g = a.global ?? (a.key === 'back' || a.key === 'home' ? a.key : undefined);
+  if (g !== undefined) {
+    return GLOBAL_ACTIONS.includes(g) ? { method: 'POST', path: '/v1/global', body: { action: g } } : null;
+  }
+  return null;
 }
 
 /** D-pad style keys of the app's REST API (`/api/remote/<key>`). */

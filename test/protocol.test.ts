@@ -536,6 +536,122 @@ d('device protocol and API', () => {
     await new Promise<void>((r) => tablet.close(() => r()));
   });
 
+  it('pairs KioskHub Agent and routes taps, swipes and the live picture through it', async () => {
+    const http = await import('node:http');
+    const hits: string[] = [];
+    const bodies: unknown[] = [];
+    const agent = http.createServer(async (req, res) => {
+      if (req.headers['x-agent-key'] !== 'ABCDEFGHJKLMNPQR') {
+        res.statusCode = 401;
+        return res.end('{"error":"Wrong or missing agent code"}');
+      }
+      let b = '';
+      for await (const c of req) b += c;
+      hits.push(`${req.method} ${req.url}`);
+      if (b) bodies.push(JSON.parse(b));
+      if (req.url === '/v1/screenshot') {
+        res.setHeader('Content-Type', 'image/jpeg');
+        return res.end(Buffer.from('JPEGDATA'));
+      }
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/v1/info') return res.end('{"version":"0.1.0","android":"14","can_screenshot":true}');
+      if (req.url === '/v1/status') return res.end('{"foreground_app":"com.freekiosk","screen_on":true}');
+      res.end('{"ok":true}');
+    });
+    await new Promise<void>((r) => agent.listen(0, '127.0.0.1', r));
+    const port = (agent.address() as { port: number }).port;
+
+    const t = new Device();
+    await t.enroll(BOOT);
+    // FreeKiosk's REST API is off: the agent works on its own.
+    t.config = { general: { url: 'https://x.test' }, advanced: { restApi: { enabled: false } } };
+    await t.heartbeat({ network: { ip_address: '10.9.9.9' } });
+
+    // Without an agent, agent-only actions say so.
+    const no = await api('POST', `/api/devices/${t.id}/lan/remote`, { long_press: { x: 0.5, y: 0.5 } });
+    expect(no.status).toBe(409);
+    expect(no.data.error).toMatch(/KioskHub Agent/);
+    expect((await api('GET', `/api/devices/${t.id}/agent`)).status).toBe(409);
+
+    expect((await api('PATCH', `/api/devices/${t.id}`, { agent_key: 'nope' })).status).toBe(400);
+    expect(
+      (
+        await api('PATCH', `/api/devices/${t.id}`, {
+          agent_key: 'abcd-efgh-jklm-npqr',
+          agent_address: `127.0.0.1:${port}`,
+        })
+      ).status,
+    ).toBe(200);
+    const d = (await api('GET', `/api/devices/${t.id}`)).data;
+    expect(d.has_agent).toBe(true);
+    expect(d.agent_key_enc).toBeUndefined();
+    expect(JSON.stringify(d)).not.toContain('ABCDEFGHJKLMNPQR');
+
+    const rep = await api('GET', `/api/devices/${t.id}/agent`);
+    expect(rep.status).toBe(200);
+    expect(rep.data.status.foreground_app).toBe('com.freekiosk');
+
+    const img = await fetch(`${base}/api/devices/${t.id}/lan/screenshot`, { headers: { Cookie: cookie } });
+    expect(img.status).toBe(200);
+    expect(img.headers.get('x-source')).toBe('agent');
+    expect(Buffer.from(await img.arrayBuffer()).toString()).toBe('JPEGDATA');
+
+    const remote = (b: unknown) => api('POST', `/api/devices/${t.id}/lan/remote`, b);
+    expect((await remote({ tap: { x: 0.1, y: 0.2 } })).status).toBe(200);
+    expect((await remote({ long_press: { x: 0.3, y: 0.4 } })).status).toBe(200);
+    expect((await remote({ scroll: { x: 0.5, y: 0.8, dx: 0, dy: 0.5 } })).status).toBe(200);
+    expect((await remote({ key: 'home' })).status).toBe(200);
+    expect((await remote({ global: 'notifications' })).status).toBe(200);
+    expect((await remote({ global: 'reboot' })).status).toBe(400);
+    expect((await remote({ tap: { x: -1, y: 0 } })).status).toBe(400);
+    // Keys the agent has no equivalent for still go to the app (whose REST API is off here).
+    expect((await remote({ key: 'up' })).status).toBe(409);
+
+    expect(hits.filter((h) => h.startsWith('POST'))).toEqual([
+      'POST /v1/tap',
+      'POST /v1/long_press',
+      'POST /v1/swipe',
+      'POST /v1/global',
+      'POST /v1/global',
+    ]);
+    expect(bodies).toEqual([
+      { x: 0.1, y: 0.2 },
+      { x: 0.3, y: 0.4 },
+      { x1: 0.5, y1: 0.8, x2: 0.5, y2: 0.3, ms: 300 },
+      { action: 'home' },
+      { action: 'notifications' },
+    ]);
+
+    // A wrong code is reported clearly.
+    await api('PATCH', `/api/devices/${t.id}`, { agent_key: 'ZZZZ-ZZZZ-ZZZZ-ZZZZ' });
+    const bad = await api('GET', `/api/devices/${t.id}/agent`);
+    expect(bad.status).toBe(502);
+    expect(bad.data.error).toMatch(/refused the code/);
+
+    expect((await api('PATCH', `/api/devices/${t.id}`, { agent_key: '' })).status).toBe(200);
+    expect((await api('GET', `/api/devices/${t.id}`)).data.has_agent).toBe(false);
+    await new Promise<void>((r) => agent.close(() => r()));
+  });
+
+  it('offers the uploaded KioskHub Agent for download without signing in', async () => {
+    expect((await api('GET', '/api/agent-download')).data.available).toBe(false);
+    expect((await fetch(`${base}/api/v1/agent/download/`)).status).toBe(404);
+    const form = new FormData();
+    form.append('package_name', 'app.kioskhub.agent');
+    form.append('version_name', '0.1.0');
+    form.append('file', new Blob([Buffer.from('agent apk bytes')]), 'kioskhub-agent.apk');
+    const up = await fetch(`${base}/api/apks`, { method: 'POST', headers: { Cookie: cookie }, body: form });
+    expect(up.status).toBe(200);
+    const info = (await api('GET', '/api/agent-download')).data;
+    expect(info.available).toBe(true);
+    expect(info.url).toMatch(/\/api\/v1\/agent\/download\/$/);
+    expect(info.qr_svg).toContain('<svg');
+    const dl = await fetch(`${base}/api/v1/agent/download/`);
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get('content-type')).toBe('application/vnd.android.package-archive');
+    expect(Buffer.from(await dl.arrayBuffer()).toString()).toBe('agent apk bytes');
+  });
+
   it('enforces viewer and API-token roles', async () => {
     await api('POST', '/api/users', { email: 'viewer@test', role: 'viewer', password: 'password123' });
     const adminCookie = cookie;

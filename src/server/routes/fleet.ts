@@ -69,6 +69,8 @@ export function provisioningPayload(publicUrl: string, token: string, o: Provisi
   return payload;
 }
 
+export const AGENT_PACKAGE = 'app.kioskhub.agent';
+
 /** Make sure the BOOTSTRAP_ENROLL_TOKEN from the environment exists as a reusable token. */
 export async function ensureBootstrapToken(ctx: Ctx) {
   const t = ctx.cfg.bootstrapEnrollToken;
@@ -205,6 +207,39 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
         .send(fs.createReadStream(a.path));
     },
   );
+
+  // KioskHub Agent (open source, agent/ in this repo): the newest uploaded build, downloadable on the tablet
+  // without signing in, so it can be fetched by scanning a QR code.
+  const latestAgent = async () =>
+    (
+      await ctx.db.query(
+        `SELECT id, filename, path, size, version_name FROM apks WHERE package_name = $1
+          ORDER BY version_code DESC NULLS LAST, created_at DESC LIMIT 1`,
+        [AGENT_PACKAGE],
+      )
+    ).rows[0];
+
+  app.get('/api/v1/agent/download/', async (_req, reply) => {
+    const a = await latestAgent();
+    if (!a) throw new HttpError(404, 'KioskHub Agent has not been uploaded to this server');
+    return reply
+      .type('application/vnd.android.package-archive')
+      .header('Content-Length', a.size)
+      .header('Content-Disposition', 'attachment; filename="kioskhub-agent.apk"')
+      .send(fs.createReadStream(a.path));
+  });
+
+  app.get('/api/agent-download', async () => {
+    const a = await latestAgent();
+    if (!a) return { available: false };
+    const url = `${ctx.cfg.publicUrl}/api/v1/agent/download/`;
+    return {
+      available: true,
+      version: a.version_name,
+      url,
+      qr_svg: await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }),
+    };
+  });
 
   app.delete('/api/enrollment-tokens/:id', async (req) => {
     const { id } = IdParam.parse(req.params);

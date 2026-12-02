@@ -1,0 +1,57 @@
+# KioskHub Agent
+
+An optional companion app for tablets managed by KioskHub. It runs next to the kiosk app and lets the KioskHub
+server:
+
+- **tap anywhere** on the screen, long-press and swipe (FreeKiosk's own screens, Android dialogs, other apps);
+- press **Back, Home, Recent apps**, and open **Notifications** and **Quick settings**;
+- take **full-screen screenshots** for live view, status bar and system pop-ups included (Android 11+);
+- read a few extra facts: the app in front, screen on/off, battery temperature, Wi-Fi signal, free storage and memory.
+
+It is an Android **accessibility service**, the standard way for remote-support apps to do this without root. It
+does not read text or content from the screen.
+
+## Install
+
+1. Upload `kioskhub-agent.apk` to KioskHub under **Apps (APK)** (from the project's releases, or build it, below).
+2. In KioskHub, open the device → **Settings** → **KioskHub Agent** → **Get the app**, and scan the QR code on the
+   tablet. Install the download.
+3. Open **KioskHub Agent** on the tablet and tap **Open Accessibility settings**. Switch on **KioskHub Agent** and
+   allow it.
+   On Android 13 and later a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open
+   the agent's **App info**, tap **⋮** → **Allow restricted settings**, then switch it on.
+4. Enter the **agent code** the app shows in KioskHub (device → Settings → KioskHub Agent) and click **Save**, then
+   **Test**.
+
+Live view then uses the agent for the picture and for taps; everything else keeps going through FreeKiosk.
+
+## Security
+
+- Every request must carry the agent code (16 random characters, `X-Agent-Key`), compared in constant time.
+  **New code** in the app replaces it.
+- Only requests from local addresses are answered: private IPv4 ranges, link-local, loopback, `100.64.0.0/10`
+  (Tailscale) and IPv6 unique-local. The API is plain HTTP on port **8091** for the local network; don't forward it
+  to the internet.
+- KioskHub stores the code encrypted with `APP_SECRET`, and the browser never talks to the agent.
+
+## HTTP API (port 8091)
+
+| Request                                                                  | What it does                                                                       |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `GET /v1/info`                                                           | Agent version, Android version, model, screen size, `can_screenshot`.              |
+| `GET /v1/status`                                                         | `foreground_app`, `screen_on`, `battery`, `wifi_rssi`, free storage and memory, uptime. |
+| `GET /v1/screenshot`                                                     | JPEG of the whole screen (Android 11+).                                            |
+| `POST /v1/tap` `{x, y}`, `POST /v1/long_press` `{x, y}`                  | Coordinates are fractions of the screen, 0 to 1.                                   |
+| `POST /v1/swipe` `{x1, y1, x2, y2, ms?}`                                 |                                                                                    |
+| `POST /v1/global` `{action}`                                             | `back`, `home`, `recents`, `notifications`, `quick_settings`, `power_dialog`, `lock_screen`. |
+
+## Build
+
+No Gradle: `build.sh` uses the Android SDK's `aapt2`, `d8` and `apksigner` with a JDK 17.
+
+```sh
+ANDROID_HOME=/path/to/sdk ./agent/build.sh      # needs build-tools;34.0.0 and platforms;android-34
+```
+
+The APK is signed with `$AGENT_KEYSTORE` (default `~/.kioskhub-agent.keystore`, created on first build). Keep that
+file: Android only installs an update signed with the same key. Minimum Android 7.0; screenshots need Android 11.

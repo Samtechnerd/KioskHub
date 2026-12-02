@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The product name lives here and in src/shared/brand.ts. -->
+    <string name="app_name">KioskHub Agent</string>
+    <string name="service_description">Lets your KioskHub server tap, swipe and see this screen for remote support. It only answers requests that carry the code shown in the KioskHub Agent app, and only on the local network. It reads no text from the screen.</string>
+</resources>

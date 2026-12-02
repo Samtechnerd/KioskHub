@@ -7,7 +7,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: read
+  contents: write # the agent APK is attached to a GitHub release
   packages: write
 
 jobs:
@@ -40,3 +40,27 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # KioskHub Agent, the optional companion app, attached to a GitHub release for the tag.
+  # Set the AGENT_KEYSTORE_B64 (base64 of the keystore) and AGENT_KEYSTORE_PASS secrets so every release is
+  # signed with the same key: Android refuses an update signed with a different one.
+  agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+      - name: Build
+        env:
+          AGENT_KEYSTORE_B64: ${{ secrets.AGENT_KEYSTORE_B64 }}
+          AGENT_KEYSTORE_PASS: ${{ secrets.AGENT_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$AGENT_KEYSTORE_B64" ]; then echo "$AGENT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/agent.keystore"; fi
+          AGENT_KEYSTORE="$RUNNER_TEMP/agent.keystore" ./agent/build.sh
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: agent/build/kioskhub-agent.apk

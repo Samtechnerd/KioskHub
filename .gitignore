@@ -6,3 +6,5 @@ data/
 *.log
 coverage/
 .claude/settings.local.json
+agent/build/
+*.keystore

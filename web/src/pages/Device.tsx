@@ -822,6 +822,7 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
               ))}
           </div>
         </div>
+        <AgentCard d={d} save={save} />
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>Remove</h2>
           <div className="row">
@@ -834,6 +835,165 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── KioskHub Agent ──────────────────────────────────────────────────────────────
+interface AgentReport {
+  address: string;
+  info: { version?: string; android?: string; can_screenshot?: boolean };
+  status: {
+    foreground_app?: string;
+    screen_on?: boolean;
+    battery?: { level?: number; charging?: boolean; temperature_c?: number };
+    wifi_rssi?: number;
+    storage_free_mb?: number;
+    memory_free_mb?: number;
+    uptime_seconds?: number;
+  } | null;
+}
+
+function AgentCard({
+  d,
+  save,
+}: {
+  d: DeviceDetail;
+  save: (p: Record<string, unknown>, msg?: string) => Promise<void>;
+}) {
+  const { toast } = useUi();
+  const [code, setCode] = useState('');
+  const [addr, setAddr] = useState(d.agent_address ?? '');
+  const [report, setReport] = useState<AgentReport | null>(null);
+  const [testErr, setTestErr] = useState<string | null>(null);
+  const [dl, setDl] = useState<{
+    available: boolean;
+    version?: string;
+    url?: string;
+    qr_svg?: string;
+  } | null>(null);
+  const [showDl, setShowDl] = useState(false);
+
+  const test = async () => {
+    setTestErr(null);
+    setReport(null);
+    try {
+      setReport(await api.get<AgentReport>(`/api/devices/${d.id}/agent`));
+    } catch (e) {
+      setTestErr((e as Error).message);
+    }
+  };
+  const st = report?.status;
+  return (
+    <div className="card card-body stack">
+      <h2 style={{ margin: 0 }}>
+        KioskHub Agent{' '}
+        {d.has_agent ? <span className="badge good">Paired</span> : <span className="badge">Not paired</span>}
+      </h2>
+      <p className="muted small" style={{ margin: 0 }}>
+        An optional companion app for taps anywhere on the screen (FreeKiosk's own screens, Android dialogs,
+        other apps), swipes, recent apps and notifications, and full-screen live view. Install it on the
+        tablet, switch it on under Accessibility, then enter the code it shows.
+      </p>
+      <div>
+        <button
+          className="btn sm"
+          onClick={() => {
+            setShowDl(!showDl);
+            if (!dl)
+              void api.get<typeof dl>('/api/agent-download').then(setDl, (e) => toast(e.message, true));
+          }}
+        >
+          {showDl ? 'Hide download' : 'Get the app'}
+        </button>
+      </div>
+      {showDl && dl && (
+        <div className="stack" style={{ gap: 6 }}>
+          {dl.available ? (
+            <>
+              <div className="qr" dangerouslySetInnerHTML={{ __html: dl.qr_svg ?? '' }} />
+              <span className="small">
+                Scan on the tablet, or open <span className="mono">{dl.url}</span> (version {dl.version}).
+                Install it, open it, tap <b>Open Accessibility settings</b> and switch on KioskHub Agent. If
+                Android greys it out, open the agent's App info › ⋮ › Allow restricted settings first.
+              </span>
+            </>
+          ) : (
+            <span className="small muted">
+              Upload <span className="mono">kioskhub-agent.apk</span> under Apps (APK) first (build it with{' '}
+              <span className="mono">agent/build.sh</span>, or take it from the project's releases). This page
+              then shows a QR code to download it on the tablet.
+            </span>
+          )}
+        </div>
+      )}
+      <label className="field">
+        Agent code
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder={d.has_agent ? 'Saved (enter a new one to replace it)' : 'XXXX-XXXX-XXXX-XXXX'}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <label className="field">
+        Agent address (optional)
+        <input
+          value={addr}
+          onChange={(e) => setAddr(e.target.value)}
+          placeholder={d.ip_address ? `Default: ${d.ip_address}:8091` : 'e.g. 192.168.1.50:8091'}
+        />
+      </label>
+      <div className="row">
+        <button
+          className="btn primary sm"
+          disabled={!code.trim() && addr.trim() === (d.agent_address ?? '')}
+          onClick={() =>
+            void save({
+              ...(code.trim() ? { agent_key: code.trim() } : {}),
+              agent_address: addr.trim() || null,
+            }).then(() => setCode(''))
+          }
+        >
+          Save
+        </button>
+        <button className="btn sm" disabled={!d.has_agent} onClick={() => void test()}>
+          Test
+        </button>
+        {d.has_agent && (
+          <button className="btn sm" onClick={() => void save({ agent_key: '' }, 'Agent unpaired')}>
+            Unpair
+          </button>
+        )}
+      </div>
+      {testErr && <span className="badge critical">{testErr}</span>}
+      {report && (
+        <div className="small">
+          <span className="badge good">Connected</span> {report.address} · agent {report.info.version} ·
+          Android {report.info.android}
+          {st && (
+            <dl className="kv" style={{ marginTop: 8 }}>
+              <dt>App in front</dt>
+              <dd className="mono">{st.foreground_app || '—'}</dd>
+              <dt>Screen</dt>
+              <dd>{st.screen_on ? 'On' : 'Off'}</dd>
+              {st.battery && (
+                <>
+                  <dt>Battery temperature</dt>
+                  <dd>{st.battery.temperature_c} °C</dd>
+                </>
+              )}
+              {st.wifi_rssi !== undefined && (
+                <>
+                  <dt>Wi-Fi signal</dt>
+                  <dd>{st.wifi_rssi} dBm</dd>
+                </>
+              )}
+            </dl>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -921,7 +1081,9 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
       keyboard?: string;
       text?: string;
       tap?: { x: number; y: number };
+      long_press?: { x: number; y: number };
       scroll?: { x: number; y: number; dx: number; dy: number };
+      global?: string;
     }) => {
       lastActivity.current = Date.now();
       try {
@@ -1070,6 +1232,13 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
                 onPointerDown={onDown}
                 onPointerUp={onUp}
                 onPointerCancel={() => (press.current = null)}
+                onContextMenu={(e) => {
+                  if (!isAdmin || !d.has_agent) return;
+                  e.preventDefault();
+                  const f = frac(e);
+                  setRipple({ x: f.x, y: f.y, n: Date.now() });
+                  void send({ long_press: { x: f.x, y: f.y } });
+                }}
               />
               {ripple && (
                 <span
@@ -1102,8 +1271,9 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>Remote</h2>
           <p className="faint small" style={{ margin: 0 }}>
-            Click the picture to tap, drag or use the wheel to scroll. Taps work inside the kiosk web page;
-            for the app's own screens and Android dialogs, use the keys below.
+            {d.has_agent
+              ? 'Click the picture to tap anywhere, drag to swipe, right-click for a long press. KioskHub Agent does the taps.'
+              : "Click the picture to tap, drag or use the wheel to scroll. Taps work inside the kiosk web page; for the app's own screens and Android dialogs, use the keys below, or pair KioskHub Agent (device Settings)."}
           </p>
           <div className="dpad">
             {PAD.map(([k, l], i) =>
@@ -1143,6 +1313,21 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
               </button>
             ))}
           </div>
+          {d.has_agent && (
+            <div className="row" style={{ gap: 6, justifyContent: 'center' }}>
+              {(
+                [
+                  ['recents', 'Recent apps'],
+                  ['notifications', 'Notifications'],
+                  ['quick_settings', 'Quick settings'],
+                ] as const
+              ).map(([g, l]) => (
+                <button key={g} className="btn sm" onClick={() => void send({ global: g })}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
           <form
             className="row"
             style={{ gap: 6 }}

@@ -96,6 +96,8 @@ export interface DeviceDetail extends Device {
   android_id: string | null;
   lan_bridge: boolean;
   lan_address: string | null;
+  agent_address: string | null;
+  has_agent: boolean;
   has_rest_key: boolean;
   has_pin_override: boolean;
   effective_overlay: Record<string, any>;
