@@ -695,6 +695,32 @@ d('device protocol and API', () => {
     await new Promise<void>((r) => agent.close(() => r()));
   });
 
+  it('pairs KioskHub Agent from a one-time QR link', async () => {
+    const tab = new Device();
+    expect((await tab.enroll(BOOT)).status).toBe(200);
+    const qr = await api('POST', `/api/devices/${tab.id}/agent/pair-qr`);
+    expect(qr.status).toBe(200);
+    expect(qr.data.qr_svg).toContain('<svg');
+    const link = new URL(qr.data.url);
+    expect(link.origin).toBe('https://kiosk.example.test');
+    expect(link.pathname).toBe('/api/v1/agent/pair/');
+    const t = link.searchParams.get('t')!;
+    const pair = (body: unknown) => api('POST', `/api/v1/agent/pair/`, body, { Cookie: '' });
+
+    expect((await pair({ t: 'not-a-real-token-at-all', code: 'ABCD-EFGH-JKLM-NPQR' })).status).toBe(410);
+    expect((await pair({ t, code: 'nope' })).status).toBe(400);
+    const ok = await pair({ t, code: 'abcd efgh jklm npqr', port: 8091, version: '0.3.0' });
+    expect(ok.status).toBe(200);
+    expect(ok.data.device).toMatch(/^Acme TestTab /);
+    expect((await api('GET', `/api/devices/${tab.id}`)).data.has_agent).toBe(true);
+    // One use only.
+    expect((await pair({ t, code: 'ABCD-EFGH-JKLM-NPQR' })).status).toBe(410);
+    // Only signed-in admins can make a link.
+    const anon = await fetch(`${base}/api/devices/${tab.id}/agent/pair-qr`, { method: 'POST' });
+    expect(anon.status).toBe(401);
+    await api('DELETE', `/api/devices/${tab.id}?now=1`);
+  });
+
   it('offers the uploaded KioskHub Agent for download without signing in', async () => {
     expect((await api('GET', '/api/agent-download')).data.available).toBe(false);
     expect((await fetch(`${base}/api/v1/agent/download/`)).status).toBe(404);

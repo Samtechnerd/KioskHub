@@ -10,6 +10,7 @@ import {
   ErrorBox,
   Icon,
   Loading,
+  Modal,
   OnlineBadge,
   SignalBars,
   useUi,
@@ -937,6 +938,25 @@ function AgentCard({
     qr_svg?: string;
   } | null>(null);
   const [showDl, setShowDl] = useState(false);
+  const [pairQr, setPairQr] = useState<{ url: string; qr_svg: string; expires_at: string } | null>(null);
+
+  const openPairQr = async () => {
+    try {
+      setPairQr(await api.post(`/api/devices/${d.id}/agent/pair-qr`, {}));
+    } catch (e) {
+      toast((e as Error).message, true);
+    }
+  };
+  // The agent app scanned the code and sent its own: close the QR and check the connection.
+  useLive(
+    (e) => e.type === 'agent_paired' && e.id === d.id,
+    () => {
+      setPairQr(null);
+      toast('KioskHub Agent paired');
+      void test();
+    },
+    0,
+  );
 
   const test = async () => {
     setTestErr(null);
@@ -959,7 +979,10 @@ function AgentCard({
         other apps), swipes, recent apps and notifications, full-screen live view, an RTSP stream of the front
         camera. Install it on the tablet, switch it on under Accessibility, then enter the code it shows.
       </p>
-      <div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn primary sm" onClick={() => void openPairQr()}>
+          Pair with QR
+        </button>
         <button
           className="btn sm"
           onClick={() => {
@@ -971,6 +994,21 @@ function AgentCard({
           {showDl ? 'Hide download' : 'Get the app'}
         </button>
       </div>
+      {pairQr && (
+        <Modal title="Pair KioskHub Agent" onClose={() => setPairQr(null)}>
+          <div className="stack" style={{ alignItems: 'center', textAlign: 'center' }}>
+            <div className="qr" style={{ width: 260 }} dangerouslySetInnerHTML={{ __html: pairQr.qr_svg }} />
+            <span className="small">
+              On the tablet, open <b>KioskHub Agent</b>, tap <b>Scan pairing QR</b> and point it at this code
+              (agent 0.3.0 or later). This closes by itself once it's paired.
+            </span>
+            <span className="faint small">
+              Works once, until{' '}
+              {new Date(pairQr.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
+            </span>
+          </div>
+        </Modal>
+      )}
       {showDl && dl && (
         <div className="stack" style={{ gap: 6 }}>
           {dl.available ? (

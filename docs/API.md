@@ -141,3 +141,10 @@ it off pushes back the page settings the device reported before, until the devic
 `GET /api/devices/:id` carry `maintenance: { message, since, by } | null`.
 
 `GET /api/v1/kiosk-message/` is the public, self-contained message page (the text is read from the URL fragment).
+
+## Pairing KioskHub Agent by QR code
+
+`POST /api/devices/:id/agent/pair-qr` (admin) returns `{ url, qr_svg, expires_at }`: a one-time link
+`<PUBLIC_URL>/api/v1/agent/pair/?t=<token>`, valid 10 minutes (kept in memory, so a restart forgets it).
+The agent app scans it and posts `{ t, code, port?, version? }` to that link (public, rate-limited, one use); KioskHub
+stores the code like a typed one and sends a live `agent_paired` event so the dashboard can close the QR.

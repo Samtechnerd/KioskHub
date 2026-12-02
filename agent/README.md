@@ -21,8 +21,10 @@ does not read text or content from the screen.
    allow it.
    On Android 13 and later a sideloaded app's accessibility switch can be greyed out ("Restricted setting"). Open
    the agent's **App info**, tap **⋮** → **Allow restricted settings**, then switch it on.
-4. Enter the **agent code** the app shows in KioskHub (device → Settings → KioskHub Agent) and click **Save**, then
-   **Test**.
+4. Pair it: in KioskHub open the device → **Settings** → **KioskHub Agent** → **Pair with QR**, then tap **Scan
+   pairing QR** in the agent app and point the tablet's camera at the screen (agent 0.3.0+). The dialog closes by
+   itself once paired. The QR code works once, for 10 minutes. Or type the **agent code** the app shows into
+   **Agent code**, click **Save**, then **Test**.
 
 Live view then uses the agent for the picture and for taps; everything else keeps going through FreeKiosk.
 
@@ -77,7 +79,9 @@ go2rtc:
 
 ## Build
 
-No Gradle: `build.sh` uses the Android SDK's `aapt2`, `d8` and `apksigner` with a JDK 17.
+No Gradle: `build.sh` uses the Android SDK's `aapt2`, `d8` and `apksigner` with a JDK 17. It downloads
+[ZXing core](https://github.com/zxing/zxing) 3.5.3 (Apache-2.0, reads the pairing QR code) from Maven Central once
+into `agent/libs/` and checks its SHA-256.
 
 ```sh
 ANDROID_HOME=/path/to/sdk ./agent/build.sh      # needs build-tools;34.0.0 and platforms;android-34

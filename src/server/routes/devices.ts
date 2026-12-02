@@ -2,10 +2,12 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import type { Ctx } from '../context.js';
 import { HttpError, logActivity } from '../context.js';
 import { bus } from '../bus.js';
+import { randomToken } from '../crypto.js';
 import { actorName } from '../auth.js';
 import { COMMANDS } from '../../shared/commands.js';
 import { createCommands, completeCommand } from '../services/commands.js';
@@ -400,6 +402,75 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   // KioskHub Agent: what it reports (also the "Test" button in device settings).
+  // ── Pairing KioskHub Agent with a QR code ────────────────────────────────────────
+  // The dashboard shows a one-time link as a QR code; the agent app scans it and sends its own code there.
+  const PAIR_TTL_MS = 10 * 60 * 1000;
+  const pairLinks = new Map<string, { deviceId: string; expires: number }>();
+  const prunePairLinks = () => {
+    const now = Date.now();
+    for (const [t, v] of pairLinks) if (v.expires < now) pairLinks.delete(t);
+  };
+
+  app.post<{ Params: { id: string } }>('/api/devices/:id/agent/pair-qr', async (req) => {
+    const id = Uuid.parse(req.params.id);
+    const d = (await ctx.db.query('SELECT id FROM devices WHERE id = $1', [id])).rows[0];
+    if (!d) throw new HttpError(404, 'Device not found');
+    prunePairLinks();
+    for (const [t, v] of pairLinks) if (v.deviceId === id) pairLinks.delete(t);
+    const token = randomToken(18);
+    const expires = Date.now() + PAIR_TTL_MS;
+    pairLinks.set(token, { deviceId: id, expires });
+    const url = `${ctx.cfg.publicUrl}/api/v1/agent/pair/?t=${token}`;
+    return {
+      url,
+      expires_at: new Date(expires).toISOString(),
+      qr_svg: await QRCode.toString(url, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }),
+    };
+  });
+
+  const PairBody = z.object({
+    t: z.string().min(10).max(64),
+    code: z.string().max(40),
+    port: z.number().int().min(1).max(65535).optional(),
+    version: z.string().max(20).optional(),
+  });
+  app.post(
+    '/api/v1/agent/pair/',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const parsed = PairBody.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'Not a pairing request' });
+      const body = parsed.data;
+      prunePairLinks();
+      const link = pairLinks.get(body.t);
+      if (!link) {
+        return reply
+          .code(410)
+          .send({ error: 'This pairing code has expired or was already used. Show a new one in KioskHub.' });
+      }
+      const key = normaliseAgentKey(body.code);
+      if (!key) return reply.code(400).send({ error: 'The agent sent an invalid code' });
+      pairLinks.delete(body.t);
+      const r = await ctx.db.query('UPDATE devices SET agent_key_enc = $2 WHERE id = $1 RETURNING name', [
+        link.deviceId,
+        ctx.box.encrypt(key),
+      ]);
+      if (!r.rowCount) return reply.code(404).send({ error: 'The device was removed from KioskHub' });
+      const name = r.rows[0].name as string;
+      await logActivity(
+        ctx,
+        'agent',
+        `KioskHub Agent${body.version ? ` ${body.version}` : ''} paired by QR`,
+        {
+          deviceId: link.deviceId,
+        },
+      );
+      bus.publish({ type: 'agent_paired', id: link.deviceId });
+      bus.publish({ type: 'device', id: link.deviceId });
+      return { ok: true, device: name };
+    },
+  );
+
   app.get<{ Params: { id: string } }>('/api/devices/:id/agent', async (req) => {
     const id = Uuid.parse(req.params.id);
     const t = await agentTarget(ctx, id);

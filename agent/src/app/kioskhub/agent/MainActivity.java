@@ -46,13 +46,14 @@ public class MainActivity extends Activity {
     col.addView(
         text(
             "Lets your KioskHub server tap, swipe and see this screen. In KioskHub, open this device, then"
-                + " Settings > Agent, and enter the code and address below.",
+                + " Settings > KioskHub Agent > Pair with QR, and scan it here. Or type in the code below.",
             15,
             false));
 
     state = text("", 17, true);
     col.addView(state);
 
+    col.addView(button("Scan pairing QR", () -> startActivity(new Intent(this, ScanActivity.class))));
     col.addView(text("Agent code", 14, false));
     code = text("", 30, true);
     code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);

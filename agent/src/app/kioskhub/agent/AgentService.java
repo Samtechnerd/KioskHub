@@ -34,7 +34,7 @@ import org.json.JSONObject;
  */
 public class AgentService extends AccessibilityService {
   static final int PORT = 8091;
-  static final String VERSION = "0.2.0";
+  static final String VERSION = "0.3.0";
   static volatile boolean running;
 
   private MiniHttp http;
