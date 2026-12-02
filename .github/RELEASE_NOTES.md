@@ -1,11 +1,10 @@
-First public release of KioskHub, a self-hosted fleet manager for Android kiosk tablets (compatible with the FreeKiosk app). Website: https://kioskhub.sampatton.fyi
+KioskHub 0.2.0, a self-hosted fleet manager for Android kiosk tablets (compatible with the FreeKiosk app). Website: https://kioskhub.sampatton.fyi
 
+- Maintenance mode: one switch shows a full-screen message ("Out of order", or your own text) instead of the kiosk page, for one tablet or a selection, and puts the page back when you turn it off
+- Pair KioskHub Agent by scanning a QR code: Pair with QR in KioskHub, Scan pairing QR in the agent, no typing
+- KioskHub Agent 0.3.0 (kioskhub-agent.apk): taps anywhere, full-screen live view, RTSP stream of the front camera, QR pairing
 - Enroll tablets with a QR code, a typed code, ADB, or a factory-reset setup QR (Device Owner)
-- Live device list: battery, Wi-Fi, URL, screen, storage, memory, uptime, live screenshots
-- Live view with taps, swipes and typing from the browser
-- Remote commands, configuration profiles, scheduled commands and APK installs to groups
-- Alerts by email, signed webhook or ntfy; history graphs; activity log; users and API tokens
+- Live view with taps, swipes and typing; remote commands, profiles, schedules, APK installs, alerts and history
 - Home Assistant MQTT discovery: sensors, switches, sliders and buttons for every tablet
-- KioskHub Agent (kioskhub-agent.apk): taps anywhere, full-screen live view, RTSP stream of the front camera
 
-Install: run the server with Docker (image ghcr.io/samtechnerd/kioskhub:0.1.0, amd64 and arm64, see the README), then install kioskhub-agent.apk on tablets only if you want the extras.
+Install: run the server with Docker (image ghcr.io/samtechnerd/kioskhub:0.2.0, amd64 and arm64, see the README). Updating the agent: install kioskhub-agent.apk over the old one; it keeps its code. If Google Play Protect blocks it, pause "Scan apps with Play Protect" while installing.
