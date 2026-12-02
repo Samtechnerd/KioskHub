@@ -81,6 +81,10 @@ REST API directly with the stored REST key:
   text, not touch, so there is no tapping on the picture. Remote use is logged once per user, device and 15 minutes;
   typed text is never logged.
 
+The address is the IP the tablet reports, with the app's REST port. When the server can't reach that IP (NAT, an
+emulator, a port forward), a **LAN address** (`host` or `host:port`) set on the device's Settings tab is used instead.
+The app's REST screenshot shows the app only: Android system pop-ups on top of it don't appear in live view.
+
 These are the only requests the server initiates towards a tablet. The browser never talks to the tablet itself,
 so the REST key stays on the server.
 

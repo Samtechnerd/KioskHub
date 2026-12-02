@@ -26,7 +26,7 @@ Errors are JSON, `{"error": "message"}`, with a 4xx or 5xx status.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /api/devices`                | All devices: name, group, `online`, `last_seen_at`, latest `telemetry`, screenshot id, pending commands, active alerts.                          |
 | `GET /api/devices/:id`            | One device, plus reported config (secrets removed), overrides, the effective config, and sync state.                                             |
-| `PATCH /api/devices/:id`          | `{name?, notes?, group_id?, profile_id?, lan_bridge?, thumb_auto?}`. A group or profile change pushes the config.                                |
+| `PATCH /api/devices/:id`          | `{name?, notes?, group_id?, profile_id?, lan_bridge?, lan_address?, thumb_auto?}`. A group or profile change pushes the config. `lan_address` (`host` or `host:port`, `""` to clear) replaces the reported IP for the LAN bridge.                                |
 | `PUT /api/devices/:id/overrides`  | `{overrides: {...}}`: per-device app settings layered over its profiles, e.g. `{"general": {"url": "https://…"}}`. Pushed at the next heartbeat. |
 | `DELETE /api/devices/:id`         | The device unenrolls at its next heartbeat. `?now=1` forgets it at once (the tablet stays configured).                                           |
 | `GET /api/devices/:id/history`    | `?hours=24` (1 to 2160). Telemetry samples (battery, charging, Wi-Fi, storage, memory, uptime, screen, brightness).                              |

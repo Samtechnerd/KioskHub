@@ -703,6 +703,7 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
   const nav = useNavigate();
   const [name, setName] = useState(d.name);
   const [notes, setNotes] = useState(d.notes);
+  const [lanAddr, setLanAddr] = useState(d.lan_address ?? '');
   const [lan, setLan] = useState<{ reachable: boolean; error?: string; status?: number } | null>(null);
 
   const save = async (patch: Record<string, unknown>, msg = 'Saved') => {
@@ -769,9 +770,10 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>LAN bridge</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Volume has no cloud command in the app. KioskHub sets it through the tablet's local REST API when
-            it is enabled on the tablet and reachable from this server ({d.ip_address ?? 'IP unknown'}). The
-            REST key is taken from the tablet's own report
+            Volume and live view have no cloud equivalent in the app. KioskHub uses the tablet's local REST
+            API for them, when it is enabled on the tablet and reachable from this server (
+            {d.lan_address || d.ip_address || 'IP unknown'}). The REST key is taken from the tablet's own
+            report
             {d.has_rest_key ? ' (received).' : ' (none received yet).'}
           </p>
           <label className="check">
@@ -782,6 +784,27 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
             />
             Allow KioskHub to call this tablet's local REST API
           </label>
+          <label className="field">
+            LAN address (optional)
+            <input
+              value={lanAddr}
+              onChange={(e) => setLanAddr(e.target.value)}
+              placeholder={d.ip_address ? `Reported: ${d.ip_address}` : 'e.g. 192.168.1.50:8080'}
+            />
+            <span className="muted small">
+              Only if the server can't reach the IP the tablet reports, e.g. behind NAT, a port forward or an
+              emulator. Host, or host:port.
+            </span>
+          </label>
+          <div>
+            <button
+              className="btn sm"
+              disabled={lanAddr.trim() === (d.lan_address ?? '')}
+              onClick={() => void save({ lan_address: lanAddr.trim() || null })}
+            >
+              Save address
+            </button>
+          </div>
           <div className="row">
             <button
               className="btn sm"
@@ -982,7 +1005,7 @@ function LiveView({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
         <div className="card-body small muted" style={{ paddingTop: 8 }}>
           {error ? (
             <ErrorBox
-              error={`${error}. Live view needs the tablet's REST API on (Settings › Advanced › REST API) and this server able to reach ${d.ip_address ?? 'its IP'} on the LAN. The Screenshot button still works through the cloud (up to 30 s).`}
+              error={`${error}. Live view needs the tablet's REST API on (Settings › Advanced › REST API) and this server able to reach ${d.lan_address || d.ip_address || 'its IP'} on the LAN. The Screenshot button still works through the cloud (up to 30 s).`}
             />
           ) : stamp ? (
             `Frame ${ago(new Date(stamp.at).toISOString())} · ${stamp.ms} ms from the tablet · pauses after 10 min without activity`

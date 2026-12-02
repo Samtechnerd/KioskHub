@@ -11,7 +11,13 @@ import { COMMANDS } from '../../shared/commands.js';
 import { createCommands, completeCommand } from '../services/commands.js';
 import { effectiveOverlay } from '../services/deviceConfig.js';
 import { isPlainObject } from '../configMerge.js';
-import { lanFetchBinary, lanRequest, lanTarget, remoteRequest } from '../services/lanBridge.js';
+import {
+  lanFetchBinary,
+  lanRequest,
+  lanTarget,
+  LAN_ADDRESS_RE,
+  remoteRequest,
+} from '../services/lanBridge.js';
 
 const Uuid = z.string().uuid();
 
@@ -61,7 +67,7 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!d) throw new HttpError(404, 'Device not found');
     const extra = (
       await ctx.db.query(
-        `SELECT reported_config, overrides, config_updated_at, android_id, lan_bridge,
+        `SELECT reported_config, overrides, config_updated_at, android_id, lan_bridge, lan_address,
                 rest_api_key_enc IS NOT NULL AS has_rest_key, desired_pin_enc IS NOT NULL AS has_pin_override
            FROM devices WHERE id = $1`,
         [id],
@@ -83,6 +89,19 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     profile_id: z.number().int().nullable().optional(),
     notes: z.string().max(5000).optional(),
     lan_bridge: z.boolean().optional(),
+    lan_address: z
+      .string()
+      .trim()
+      .max(260)
+      .transform((v) => v || null)
+      .refine(
+        (v) => v === null || (LAN_ADDRESS_RE.test(v) && Number(LAN_ADDRESS_RE.exec(v)?.[1] ?? 1) <= 65535),
+        {
+          message: 'LAN address must be a host or host:port, e.g. 192.168.1.50 or 192.168.1.50:8080',
+        },
+      )
+      .nullable()
+      .optional(),
     thumb_auto: z.boolean().optional(),
   });
 

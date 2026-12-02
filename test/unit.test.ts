@@ -4,6 +4,7 @@ import { SecretBox, enrollCode, hashPassword, verifyPassword } from '../src/serv
 import { checkCondition } from '../src/server/services/alerts.js';
 import { MqttBridge } from '../src/server/services/mqtt.js';
 import { validateParams } from '../src/server/services/commands.js';
+import { lanHostPort } from '../src/server/services/lanBridge.js';
 import { COMMAND_BY_TYPE } from '../src/shared/commands.js';
 import { parseManifest } from '../src/server/apk.js';
 
@@ -207,5 +208,14 @@ describe('APK manifest parser', () => {
   });
   it('rejects non-AXML data', () => {
     expect(parseManifest(Buffer.from('not a manifest at all'))).toBeNull();
+  });
+});
+
+describe('lanHostPort', () => {
+  it('adds the REST port only when the address has none', () => {
+    expect(lanHostPort('192.168.1.5', 8080)).toBe('192.168.1.5:8080');
+    expect(lanHostPort('172.22.0.1:18081', 8080)).toBe('172.22.0.1:18081');
+    expect(lanHostPort('tab.lan', 9000)).toBe('tab.lan:9000');
+    expect(lanHostPort('[fd00::5]:8080', 1)).toBe('[fd00::5]:8080');
   });
 });

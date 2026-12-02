@@ -14,18 +14,28 @@ export interface LanTarget {
 
 export async function lanTarget(ctx: Ctx, deviceId: string): Promise<LanTarget | { error: string }> {
   const { rows } = await ctx.db.query(
-    'SELECT ip_address, reported_config, rest_api_key_enc, lan_bridge FROM devices WHERE id = $1',
+    'SELECT ip_address, lan_address, reported_config, rest_api_key_enc, lan_bridge FROM devices WHERE id = $1',
     [deviceId],
   );
   const d = rows[0];
   if (!d) return { error: 'Device not found' };
   if (!d.lan_bridge) return { error: 'LAN bridge is disabled for this device' };
-  if (!d.ip_address) return { error: 'Device IP address unknown' };
+  if (!d.ip_address && !d.lan_address) return { error: 'Device IP address unknown' };
   if (getPath(d.reported_config, CONFIG_PATHS.restApiEnabled) !== true) {
     return { error: 'The local REST API is off on this device (Settings > Advanced > REST API)' };
   }
   const port = Number(getPath(d.reported_config, CONFIG_PATHS.restApiPort) ?? 8080) || 8080;
-  return { baseUrl: `http://${d.ip_address}:${port}`, apiKey: ctx.box.decrypt(d.rest_api_key_enc) };
+  const host = d.lan_address ? lanHostPort(d.lan_address, port) : `${d.ip_address}:${port}`;
+  return { baseUrl: `http://${host}`, apiKey: ctx.box.decrypt(d.rest_api_key_enc) };
+}
+
+/** "host" or "host:port" (hostname, IPv4, or [IPv6]); null when invalid. */
+export const LAN_ADDRESS_RE =
+  /^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::(\d{1,5}))?$/;
+
+export function lanHostPort(address: string, defaultPort: number): string {
+  const m = LAN_ADDRESS_RE.exec(address);
+  return m && m[1] ? address : `${address}:${defaultPort}`;
 }
 
 export async function lanRequest(

@@ -72,7 +72,13 @@ Found on the way:
   Until then the device shows as enrolled but offline. Worth a line in the enrolling docs.
 - Enrolling through the ADB intent queued the enrollment and then the app restarted itself; on Android 14 the
   restart was blocked as a background launch, so the app had to be opened again by hand.
-- Live view is not tested on it: the emulator sits behind its own NAT (10.0.2.15), which the server can't reach.
+- Live view and remote keys work on it. The emulator sits behind its own NAT (10.0.2.15), so I added a per-device
+  **LAN address** setting (migration 003) and run a forwarder from the emulator folder: `adb forward tcp:18080 tcp:8080`
+  plus `lan-proxy.mjs` on the kioskhub Docker gateway, 172.22.0.1:18081 (reachable only from that network). The
+  device's LAN address is set to `172.22.0.1:18081`. `start.sh` sets all of this up again after a reboot.
+- The REST API had to be switched on through a KioskHub override, and FreeKiosk only starts its REST server when the
+  app starts: after turning it on remotely, the app needed a restart. No REST key is set, so none is reported.
+- The REST screenshot shows the app only; Android permission pop-ups don't appear in it.
 - Not Device Owner (that needs a wiped device or the setup QR), so reboot and silent installs are untested.
 
 ## Questions for Sam

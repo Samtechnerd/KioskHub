@@ -493,6 +493,19 @@ d('device protocol and API', () => {
       'POST /api/remote/text',
     ]);
 
+    // A LAN address set in KioskHub wins over the IP the tablet reports (NAT, emulator, port forward).
+    await t.heartbeat({ network: { ip_address: '10.0.2.15' } });
+    expect((await api('PATCH', `/api/devices/${t.id}`, { lan_address: `127.0.0.1:${port}` })).status).toBe(
+      200,
+    );
+    expect((await api('GET', `/api/devices/${t.id}`)).data.lan_address).toBe(`127.0.0.1:${port}`);
+    expect((await api('POST', `/api/devices/${t.id}/lan/remote`, { key: 'back' })).status).toBe(200);
+    expect(hits.at(-1)).toBe('POST /api/remote/back');
+    expect((await api('PATCH', `/api/devices/${t.id}`, { lan_address: 'http://x/' })).status).toBe(400);
+    expect((await api('PATCH', `/api/devices/${t.id}`, { lan_address: 'h:99999' })).status).toBe(400);
+    expect((await api('PATCH', `/api/devices/${t.id}`, { lan_address: '' })).status).toBe(200);
+    expect((await api('GET', `/api/devices/${t.id}`)).data.lan_address).toBeNull();
+
     // REST API off: a clear error instead of a hang.
     t.config = { general: { url: 'https://x.test' }, advanced: { restApi: { enabled: false } } };
     await t.heartbeat({ network: { ip_address: '127.0.0.1' } });
