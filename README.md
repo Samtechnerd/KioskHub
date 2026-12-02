@@ -123,11 +123,11 @@ The dashboard's **Add device** dialog shows this command with your values filled
 
 | FreeKiosk version          | Status                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------ |
-| 2.1.0-beta.4               | Protocol implemented from this version's source; tested with the simulator.                 |
+| 2.1.0-beta.4               | Tested with the real app on an Android 14 emulator: enroll, heartbeat, toast, set URL, screenshot. |
 | 2.0.0-beta.1 – 2.1.0-beta.x | Should work: the cloud client and its protocol are present from 2.0.0-beta.1.             |
 | 1.x                        | No cloud client. Not supported.                                                            |
 
-No real tablet has been tested yet. Reports are welcome.
+No physical tablet has been tested yet. Reports are welcome.
 
 ## Home Assistant
 

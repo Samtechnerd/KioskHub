@@ -60,6 +60,21 @@ Decisions, assumptions and open questions, newest at the bottom of each section.
   That database was dropped before the Docker stack started. Tests use a separate `kioskhub_test` database,
   which they wipe on every run.
 
+## Real app test (Android emulator, 2026-12-02)
+
+FreeKiosk 2.1.0-beta.4 on a headless Android 14 emulator, installed on `/media/sam/3TB-A/android-emulator`
+(outside the repo; start it with `start.sh` there, stop with `sdk/platform-tools/adb -s emulator-5560 emu kill`).
+Enrolled through the app's Advanced -> Cloud Management screen. Confirmed working against KioskHub: enrollment,
+heartbeats and telemetry, `toast`, `set_url` (config sync, page changed), `screenshot` (real 1280x800 upload).
+
+Found on the way:
+- The app holds its first heartbeat until Android's permission pop-ups (camera, location, battery) are answered.
+  Until then the device shows as enrolled but offline. Worth a line in the enrolling docs.
+- Enrolling through the ADB intent queued the enrollment and then the app restarted itself; on Android 14 the
+  restart was blocked as a background launch, so the app had to be opened again by hand.
+- Live view is not tested on it: the emulator sits behind its own NAT (10.0.2.15), which the server can't reach.
+- Not Device Owner (that needs a wiped device or the setup QR), so reboot and silent installs are untested.
+
 ## Questions for Sam
 
 1. **GitHub:** which owner/repo name? Then replace `OWNER` in `docker-compose.yml`, `.env.example` and the README,
