@@ -210,3 +210,11 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
 - Screenshots are real captures of this instance (simulated tablets + the Android emulator), dark mode, WebP at 2x.
   The enrollment code shown in `enroll.webp` was revoked straight after the capture.
 - Wording keeps to "compatible with the FreeKiosk app"; the footer says KioskHub is unaffiliated.
+
+## Maintenance mode (2026-12-02)
+
+- Works through FreeKiosk's config sync, not the agent: the kiosk's URL becomes KioskHub's message page
+  (`/api/v1/kiosk-message/#<text>`), and the page settings it replaced are snapshotted from the reported config and
+  pushed back when it ends (`devices.maintenance_restore`, cleared once the device has applied them).
+- Takes effect at the next heartbeat (≤ 30 s). Needs the tablet to reach `PUBLIC_URL` (it loads the page from there).
+- Not yet in Home Assistant (MQTT switch) — easy to add.

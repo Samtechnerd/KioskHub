@@ -13,6 +13,8 @@ import { bumpDesired, effectiveOverlay } from '../services/deviceConfig.js';
 import { completeCommand } from '../services/commands.js';
 import { COMMAND_BY_TYPE } from '../../shared/commands.js';
 import { onHeartbeat } from '../services/telemetry.js';
+import { maintenancePage } from '../services/maintenance.js';
+import { BRAND } from '../../shared/brand.js';
 import { instantAlert } from '../services/alerts.js';
 
 /**
@@ -110,6 +112,19 @@ export async function protocolRoutes(app: FastifyInstance, ctx: Ctx) {
     },
   );
 
+  // ── Maintenance message page (what a kiosk shows in maintenance mode; the text is in the fragment) ──
+  app.get('/api/v1/kiosk-message/', async (_req, reply) => {
+    reply
+      .header('Content-Type', 'text/html; charset=utf-8')
+      .header('Cache-Control', 'public, max-age=300')
+      .header(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+      )
+      .header('X-Content-Type-Options', 'nosniff');
+    return maintenancePage(BRAND.name);
+  });
+
   // ── Heartbeat ────────────────────────────────────────────────────────────────
   app.post<{ Params: { id: string } }>('/api/v1/devices/:id/heartbeat/', async (req, reply) => {
     const d = await authDevice(ctx, req, req.params.id);
@@ -156,7 +171,10 @@ export async function protocolRoutes(app: FastifyInstance, ctx: Ctx) {
       `UPDATE devices SET telemetry = $2, reported_config = $3, reported_config_version = $4,
               config_updated_at = COALESCE($5, config_updated_at), last_seen_at = now(),
               ip_address = COALESCE($6, ip_address), android_id = COALESCE($7, android_id),
-              rest_api_key_enc = $8
+              rest_api_key_enc = $8,
+              -- Maintenance ended and the device has applied its page again: nothing left to restore.
+              maintenance_restore = CASE WHEN maintenance IS NULL AND $4 >= desired_version THEN NULL
+                                         ELSE maintenance_restore END
         WHERE id = $1`,
       [
         d.id,

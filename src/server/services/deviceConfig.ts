@@ -1,12 +1,15 @@
 import type { PoolClient } from 'pg';
 import type { Ctx } from '../context.js';
 import { deepMerge, type Json } from '../configMerge.js';
+import { maintenanceOverlay } from './maintenance.js';
 
 type Q = Pick<PoolClient, 'query'>;
 
 /**
  * The overlay KioskHub wants on a device: group profile, then the device's own profile, then
  * per-device overrides. Only the keys present are applied; the app keeps everything else.
+ * Maintenance mode goes on top of all of it; once it ends, the page settings it replaced are put
+ * back underneath until the device has applied them.
  */
 export async function effectiveOverlay(
   ctx: Ctx,
@@ -14,7 +17,7 @@ export async function effectiveOverlay(
   q: Q = ctx.db,
 ): Promise<{ overlay: Json; pin: string | null }> {
   const { rows } = await q.query(
-    `SELECT d.overrides, d.desired_pin_enc,
+    `SELECT d.overrides, d.desired_pin_enc, d.maintenance, d.maintenance_restore,
             gp.config AS group_config, gp.pin_enc AS group_pin,
             dp.config AS device_config, dp.pin_enc AS device_pin
        FROM devices d
@@ -26,7 +29,12 @@ export async function effectiveOverlay(
   );
   const r = rows[0];
   if (!r) return { overlay: {}, pin: null };
-  const overlay = deepMerge(r.group_config ?? {}, r.device_config ?? {}, r.overrides ?? {});
+  let overlay = deepMerge(r.group_config ?? {}, r.device_config ?? {}, r.overrides ?? {});
+  if (r.maintenance) {
+    overlay = deepMerge(overlay, maintenanceOverlay(ctx.cfg.publicUrl, r.maintenance.message ?? ''));
+  } else if (r.maintenance_restore) {
+    overlay = deepMerge(r.maintenance_restore, overlay);
+  }
   const pinEnc = r.desired_pin_enc ?? r.device_pin ?? r.group_pin ?? null;
   return { overlay, pin: ctx.box.decrypt(pinEnc) };
 }

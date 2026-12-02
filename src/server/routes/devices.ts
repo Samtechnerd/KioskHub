@@ -12,6 +12,12 @@ import { createCommands, completeCommand } from '../services/commands.js';
 import { effectiveOverlay } from '../services/deviceConfig.js';
 import { isPlainObject } from '../configMerge.js';
 import {
+  DEFAULT_MAINTENANCE_MESSAGE,
+  isMaintenanceUrl,
+  MAINTENANCE_MESSAGE_MAX,
+  restoreSnapshot,
+} from '../services/maintenance.js';
+import {
   agentRequest,
   agentTarget,
   lanFetchBinary,
@@ -28,7 +34,7 @@ const Uuid = z.string().uuid();
 export const DEVICE_SUMMARY_SQL = `
   SELECT d.id, d.name, d.group_id, g.name AS group_name, d.profile_id, p.name AS profile_name,
          d.telemetry, d.info, d.ip_address, d.enrolled_at, d.last_seen_at, d.force_unenroll, d.thumb_auto,
-         d.reported_config_version, d.desired_version, d.notes,
+         d.reported_config_version, d.desired_version, d.notes, d.maintenance,
          (d.last_seen_at IS NOT NULL AND d.last_seen_at > now() - make_interval(secs => $1)) AS online,
          (SELECT s.id FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_id,
          (SELECT s.received_at FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_at,
@@ -142,6 +148,52 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     if (configChanged) await createCommands(ctx, [id], 'push_config', {}, { actor: actorName(req) });
     bus.publish({ type: 'device', id });
     return { ok: true, pushed: configChanged };
+  });
+
+  // Maintenance mode: the kiosk shows a full-screen message instead of its page until it is switched off.
+  const Maintenance = z.object({
+    on: z.boolean(),
+    message: z.string().trim().max(MAINTENANCE_MESSAGE_MAX).optional(),
+    device_ids: z.array(Uuid).max(1000).optional(),
+    group_id: z.number().int().nullable().optional(),
+    all: z.boolean().optional(),
+  });
+  app.post('/api/maintenance', async (req) => {
+    const body = Maintenance.parse(req.body);
+    const ids = await resolveTargets(ctx, body);
+    if (ids.length === 0) throw new HttpError(400, 'No target devices');
+    const actor = actorName(req);
+    const message = body.message || DEFAULT_MAINTENANCE_MESSAGE;
+    const { rows } = await ctx.db.query(
+      'SELECT id, name, maintenance, maintenance_restore, reported_config FROM devices WHERE id = ANY($1::uuid[])',
+      [ids],
+    );
+    if (rows.length !== new Set(ids).size) throw new HttpError(404, 'Device not found');
+    for (const d of rows) {
+      if (body.on) {
+        // Keep what the device showed before maintenance; never record the maintenance page itself.
+        let restore = d.maintenance_restore;
+        if (!restore) {
+          restore = restoreSnapshot(d.reported_config);
+          if (isMaintenanceUrl(restore.general?.url)) delete restore.general.url;
+        }
+        await ctx.db.query('UPDATE devices SET maintenance = $2, maintenance_restore = $3 WHERE id = $1', [
+          d.id,
+          { message, since: d.maintenance?.since ?? new Date().toISOString(), by: actor },
+          restore,
+        ]);
+      } else {
+        await ctx.db.query('UPDATE devices SET maintenance = NULL WHERE id = $1', [d.id]);
+      }
+      const what = body.on ? `on: "${message}"` : 'off';
+      await logActivity(ctx, 'maintenance', `Maintenance mode ${what} for ${d.name}`, {
+        deviceId: d.id,
+        actor,
+      });
+    }
+    await createCommands(ctx, ids, 'push_config', {}, { actor });
+    for (const id of ids) bus.publish({ type: 'device', id });
+    return { ok: true, devices: ids.length };
   });
 
   app.put<{ Params: { id: string } }>('/api/devices/:id/overrides', async (req) => {

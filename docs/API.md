@@ -129,3 +129,15 @@ rest_command:
 ## Device protocol
 
 `/api/v1/...` is the device side. The FreeKiosk app speaks it; see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Maintenance mode
+
+`POST /api/maintenance` (admin) `{ on: boolean, message?: string, device_ids?: [...], group_id?: n, all?: true }`
+
+While on, the kiosk shows `message` (default "Under maintenance", up to 200 characters) full screen instead of its
+page: KioskHub pushes `general.url` = `<PUBLIC_URL>/api/v1/kiosk-message/#<message>` (with `displayMode: webview`,
+URL rotation, URL planner and dashboard mode off). It is part of the configuration, so it survives restarts. Turning
+it off pushes back the page settings the device reported before, until the device has applied them. Device lists and
+`GET /api/devices/:id` carry `maintenance: { message, since, by } | null`.
+
+`GET /api/v1/kiosk-message/` is the public, self-contained message page (the text is read from the URL fragment).

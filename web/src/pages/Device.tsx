@@ -15,6 +15,7 @@ import {
   useUi,
 } from '../components/ui';
 import { CommandPanel } from '../components/CommandPanel';
+import { MaintenanceBadge, MaintenanceDialog } from '../components/Maintenance';
 import { LineChart, type Point } from '../components/Chart';
 import { COMMAND_BY_TYPE } from '../../../src/shared/commands';
 
@@ -24,6 +25,7 @@ export function DevicePage() {
   useTick(10000);
   const { id } = useParams();
   const { isAdmin } = useAuth();
+  const [maint, setMaint] = useState(false);
   const [tab, setTab] = useState<Tab>('overview');
   const dev = useApi<DeviceDetail>(`/api/devices/${id}`, {
     live: (e) =>
@@ -63,6 +65,7 @@ export function DevicePage() {
         sub={
           <span className="row" style={{ gap: 8 }}>
             <OnlineBadge online={d.online} removing={d.force_unenroll} />
+            <MaintenanceBadge d={d} />
             <span>
               {[t.system?.manufacturer, t.system?.model].filter(Boolean).join(' ')} · seen{' '}
               {ago(d.last_seen_at)}
@@ -72,8 +75,26 @@ export function DevicePage() {
           </span>
         }
       >
+        {isAdmin && (
+          <button
+            className={`btn ${d.maintenance ? 'warning-btn' : ''}`}
+            onClick={() => setMaint(true)}
+            title={d.maintenance ? `Showing: ${d.maintenance.message}` : 'Show a message instead of the page'}
+          >
+            <Icon name="wrench" /> {d.maintenance ? 'In maintenance' : 'Maintenance'}
+          </button>
+        )}
         {isAdmin && <ScreenshotButton deviceId={d.id} />}
       </PageHead>
+      {maint && (
+        <MaintenanceDialog
+          deviceIds={[d.id]}
+          label={d.name}
+          current={d.maintenance}
+          onClose={() => setMaint(false)}
+          onDone={dev.reload}
+        />
+      )}
 
       <div className="tabs" role="tablist">
         {tabs.map(([k, l]) => (

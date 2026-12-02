@@ -78,6 +78,8 @@ export interface Device {
   enrolled_at: string;
   last_seen_at: string | null;
   force_unenroll: boolean;
+  /** Set while the kiosk shows a maintenance message instead of its page. */
+  maintenance: { message: string; since: string; by?: string | null } | null;
   thumb_auto: boolean;
   reported_config_version: number;
   desired_version: number;

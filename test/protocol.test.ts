@@ -306,6 +306,68 @@ d('device protocol and API', () => {
     expect(log.data.find((x: any) => x.id === id).status).toBe('success');
   });
 
+  it('puts a kiosk in maintenance mode and gives it its page back afterwards', async () => {
+    const tab = new Device();
+    tab.config = {
+      general: {
+        url: 'https://home.test/dash',
+        displayMode: 'webview',
+        urlRotation: { enabled: true, list: [] },
+      },
+    };
+    expect((await tab.enroll(BOOT)).status).toBe(200);
+    expect((await tab.heartbeat()).data.sync_action).toBe('none');
+
+    const on = await api('POST', '/api/maintenance', {
+      on: true,
+      message: 'Out of order – back soon',
+      device_ids: [tab.id],
+    });
+    expect(on.status).toBe(200);
+    let hb = await tab.heartbeat();
+    expect(hb.data.sync_action).toBe('apply');
+    expect(hb.data.config.general.url).toBe(
+      `https://kiosk.example.test/api/v1/kiosk-message/#${encodeURIComponent('Out of order – back soon')}`,
+    );
+    expect(hb.data.config.general.urlRotation.enabled).toBe(false);
+    tab.config = hb.data.config;
+    tab.configVersion = hb.data.config_version;
+    expect((await tab.heartbeat()).data.sync_action).toBe('none');
+    const shown = await api('GET', `/api/devices/${tab.id}`);
+    expect(shown.data.maintenance.message).toBe('Out of order – back soon');
+
+    // The page it shows is public and self-contained.
+    const page = await fetch(`${base}/api/v1/kiosk-message/`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toContain('text/html');
+    expect(await page.text()).toContain('location.hash');
+
+    // Switching it on again (new text) keeps the original page to go back to.
+    await api('POST', '/api/maintenance', { on: true, message: 'Closed', device_ids: [tab.id] });
+    hb = await tab.heartbeat();
+    expect(hb.data.config.general.url).toContain('#Closed');
+    tab.config = hb.data.config;
+    tab.configVersion = hb.data.config_version;
+
+    await api('POST', '/api/maintenance', { on: false, device_ids: [tab.id] });
+    hb = await tab.heartbeat();
+    expect(hb.data.sync_action).toBe('apply');
+    expect(hb.data.config.general.url).toBe('https://home.test/dash');
+    expect(hb.data.config.general.urlRotation.enabled).toBe(true);
+    tab.config = hb.data.config;
+    tab.configVersion = hb.data.config_version;
+    expect((await tab.heartbeat()).data.sync_action).toBe('none');
+    const off = await api('GET', `/api/devices/${tab.id}`);
+    expect(off.data.maintenance).toBeNull();
+
+    // Once applied, the old page is no longer forced: a later push leaves the device's own URL alone.
+    tab.config.general.url = 'https://changed-on-tablet.test';
+    await api('POST', '/api/commands', { type: 'push_config', params: {}, device_ids: [tab.id] });
+    hb = await tab.heartbeat();
+    expect(hb.data.config.general.url).toBe('https://changed-on-tablet.test');
+    await api('DELETE', `/api/devices/${tab.id}?now=1`);
+  });
+
   it('applies group profiles, device overrides and the PIN in order', async () => {
     const p = await api('POST', '/api/profiles', {
       name: 'Lobby',

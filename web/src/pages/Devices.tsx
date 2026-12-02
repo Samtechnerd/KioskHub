@@ -16,6 +16,7 @@ import {
   useUi,
 } from '../components/ui';
 import { CommandPanel } from '../components/CommandPanel';
+import { MaintenanceBadge, MaintenanceDialog } from '../components/Maintenance';
 
 const live = (e: { type: string }) =>
   ['device', 'device_removed', 'screenshot', 'command', 'alert'].includes(e.type);
@@ -35,6 +36,7 @@ export function DevicesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [enroll, setEnroll] = useState(false);
   const [bulkCmd, setBulkCmd] = useState(false);
+  const [bulkMaint, setBulkMaint] = useState(false);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -197,6 +199,9 @@ export function DevicesPage() {
           <button className="btn sm" onClick={() => setBulkCmd(true)}>
             Send command…
           </button>
+          <button className="btn sm" onClick={() => setBulkMaint(true)}>
+            <Icon name="wrench" size={14} /> Maintenance…
+          </button>
           <select
             value=""
             onChange={(e) => void moveToGroup(e.target.value)}
@@ -225,6 +230,14 @@ export function DevicesPage() {
             onSent={() => setBulkCmd(false)}
           />
         </Modal>
+      )}
+      {bulkMaint && (
+        <MaintenanceDialog
+          deviceIds={[...selected]}
+          label={`${selected.size} device(s)`}
+          onClose={() => setBulkMaint(false)}
+          onDone={devices.reload}
+        />
       )}
       {enroll && <EnrollDialog onClose={() => setEnroll(false)} />}
     </>
@@ -311,6 +324,7 @@ function DeviceCard({
               {d.active_alerts}
             </span>
           )}
+          <MaintenanceBadge d={d} />
           <OnlineBadge online={d.online} removing={d.force_unenroll} />
         </div>
         <div className="url ellipsis" title={t.app?.current_url}>
@@ -388,7 +402,10 @@ function DeviceTable({
                   <div className="faint small">{d.group_name ?? '—'}</div>
                 </td>
                 <td>
-                  <OnlineBadge online={d.online} removing={d.force_unenroll} />
+                  <span className="row" style={{ gap: 6 }}>
+                    <OnlineBadge online={d.online} removing={d.force_unenroll} />
+                    <MaintenanceBadge d={d} />
+                  </span>
                 </td>
                 <td>{t.battery ? <Battery level={t.battery.level} charging={t.battery.charging} /> : '—'}</td>
                 <td className="nowrap">

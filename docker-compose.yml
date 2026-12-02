@@ -94,7 +94,7 @@ services:
       disable: true
     environment:
       SIM_SERVER_URL: http://app:8080
-      SIM_ENROLL_TOKEN: ${BOOTSTRAP_ENROLL_TOKEN:?set BOOTSTRAP_ENROLL_TOKEN to run the simulator}
+      SIM_ENROLL_TOKEN: ${BOOTSTRAP_ENROLL_TOKEN:-} # the simulator stops with a clear message when empty
       SIM_DEVICES: ${SIM_DEVICES:-4}
       SIM_STATE_DIR: /data
     volumes:
