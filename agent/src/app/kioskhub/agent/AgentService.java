@@ -34,7 +34,7 @@ import org.json.JSONObject;
  */
 public class AgentService extends AccessibilityService {
   static final int PORT = 8091;
-  static final String VERSION = "0.1.0";
+  static final String VERSION = "0.2.0";
   static volatile boolean running;
 
   private MiniHttp http;
@@ -48,6 +48,14 @@ public class AgentService extends AccessibilityService {
     running = true;
     http = new MiniHttp(PORT, this::handle);
     http.start();
+    // Bring the camera stream back after a restart, when it was switched on.
+    if (StreamService.isEnabled(this) && StreamService.instance == null) {
+      try {
+        StreamService.setEnabled(this, true);
+      } catch (Exception ignored) {
+        // Android may refuse a camera service started from the background: the app's switch restarts it.
+      }
+    }
   }
 
   @Override
@@ -151,7 +159,24 @@ public class AgentService extends AccessibilityService {
         .put("manufacturer", Build.MANUFACTURER)
         .put("screen", new JSONObject().put("width", m.widthPixels).put("height", m.heightPixels))
         .put("can_screenshot", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-        .put("can_gesture", true);
+        .put("can_gesture", true)
+        .put("rtsp", rtspInfo());
+  }
+
+  private JSONObject rtspInfo() throws Exception {
+    StreamService s = StreamService.instance;
+    JSONObject o =
+        new JSONObject()
+            .put("enabled", StreamService.isEnabled(this))
+            .put("running", s != null)
+            .put("port", RtspServer.PORT)
+            .put("path", RtspServer.PATH)
+            .put("user", "kioskhub");
+    if (s != null && s.camera() != null) {
+      o.put("camera_on", s.camera().isRunning());
+      if (s.camera().error() != null) o.put("error", s.camera().error());
+    }
+    return o;
   }
 
   private JSONObject status() throws Exception {

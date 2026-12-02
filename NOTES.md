@@ -108,6 +108,22 @@ Decisions and things to know:
   FreeKiosk by tapping its icon, all from the dashboard. The emulator's agent is reached through the same
   forwarder (172.22.0.1:18092).
 
+## Front camera RTSP stream (agent 0.2.0, 2026-12-02)
+
+Sam asked for RTSP streaming of the front camera through the agent.
+- Camera2 → hardware H.264 encoder (1280×720, 15 fps, 2 Mbit/s) → a small RTSP server on port 8554
+  (`/front`) with RTP interleaved over TCP. No UDP: simpler and works through NAT/Docker. Clients that ask for
+  UDP get 461 and retry over TCP (checked with ffprobe/ffmpeg).
+- Basic auth with the agent code as the password; local senders only, same as the agent's HTTP API.
+- The camera only runs while a viewer is connected (stopped 20 s after the last one). Android requires a
+  foreground service of type camera for background camera use, so a notification shows while the stream is on.
+  It is switched on from the agent's own screen, which is also where Android asks for the camera permission.
+- Tested on the emulator with FreeKiosk in front: wrong code → 401, right code → 1280×720 H.264, 77 frames in
+  5 s. Not tested on a real tablet; the picture is not rotated to match how the tablet is held.
+- Not done: audio, a stream picture in the dashboard, auto-start after a tablet reboot. The agent tries to restart
+  the stream when its accessibility service starts, but Android may block a camera service started from the
+  background; opening the agent once fixes it.
+
 ## Questions for Sam
 
 1. **GitHub:** done (Samtechnerd/KioskHub). Tag `v0.1.0` to publish the multi-arch image and the agent APK.

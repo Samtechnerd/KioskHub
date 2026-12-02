@@ -34,7 +34,8 @@ _Screenshots show the built-in simulator, not real tablets._
   on the LAN*. Taps work inside the kiosk web page; the app's own screens and Android dialogs take keys only.
 - **KioskHub Agent** (optional companion app, [agent/](agent/README.md)): taps anywhere on the screen, swipes,
   long press, recent apps, notifications, full-screen live view with Android dialogs, and a few extra facts
-  (the app in front, battery temperature). Install it from a QR code in the device settings.
+  (the app in front, battery temperature), plus an **RTSP stream of the front camera** for Home Assistant,
+  Frigate or VLC. Install it from a QR code in the device settings.
 - **Screenshots** on demand, plus optional automatic thumbnails.
 - **History graphs** of battery, Wi-Fi, storage, memory, uptime and brightness (6 h to 30 days).
 - **Groups and bulk actions.**

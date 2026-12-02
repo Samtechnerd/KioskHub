@@ -1,11 +1,14 @@
 package app.kioskhub.agent;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -27,6 +30,8 @@ public class MainActivity extends Activity {
   private TextView state;
   private TextView code;
   private TextView address;
+  private TextView stream;
+  private Button streamBtn;
 
   @Override
   protected void onCreate(Bundle b) {
@@ -77,6 +82,12 @@ public class MainActivity extends Activity {
                 startActivity(
                     new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                         .setData(Uri.parse("package:" + getPackageName())))));
+    col.addView(text("Front camera stream (RTSP)", 17, true));
+    stream = text("", 14, false);
+    stream.setTextIsSelectable(true);
+    col.addView(stream);
+    streamBtn = button("", this::toggleStream);
+    col.addView(streamBtn);
     col.addView(
         button(
             "New code",
@@ -88,6 +99,35 @@ public class MainActivity extends Activity {
     ScrollView sv = new ScrollView(this);
     sv.addView(col);
     setContentView(sv);
+  }
+
+  private void toggleStream() {
+    boolean on = !StreamService.isEnabled(this);
+    if (on && Build.VERSION.SDK_INT >= 23) {
+      java.util.List<String> need = new ArrayList<>();
+      if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        need.add(Manifest.permission.CAMERA);
+      }
+      if (Build.VERSION.SDK_INT >= 33
+          && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        need.add(Manifest.permission.POST_NOTIFICATIONS);
+      }
+      if (!need.isEmpty()) {
+        requestPermissions(need.toArray(new String[0]), 1);
+        return;
+      }
+    }
+    StreamService.setEnabled(this, on);
+    refresh();
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+    if (Build.VERSION.SDK_INT >= 23
+        && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+      StreamService.setEnabled(this, true);
+    }
+    refresh();
   }
 
   @Override
@@ -104,6 +144,14 @@ public class MainActivity extends Activity {
     List<String> ips = ipv4();
     address.setText(
         ips.isEmpty() ? "No network" : TextUtils.join("\n", withPort(ips)));
+    boolean streamOn = StreamService.isEnabled(this);
+    String ip = ips.isEmpty() ? "<tablet-ip>" : ips.get(0);
+    stream.setText(
+        streamOn
+            ? "On. rtsp://kioskhub:" + AgentKey.display(AgentKey.get(this)) + "@" + ip + ":" + RtspServer.PORT
+                + RtspServer.PATH + "\nThe camera only turns on while someone watches."
+            : "Off. Switch it on to watch the front camera from Home Assistant, Frigate, VLC…");
+    streamBtn.setText(streamOn ? "Turn camera stream off" : "Turn camera stream on");
   }
 
   private boolean isEnabled() {

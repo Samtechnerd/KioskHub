@@ -842,7 +842,19 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
 // ── KioskHub Agent ──────────────────────────────────────────────────────────────
 interface AgentReport {
   address: string;
-  info: { version?: string; android?: string; can_screenshot?: boolean };
+  info: {
+    version?: string;
+    android?: string;
+    can_screenshot?: boolean;
+    rtsp?: {
+      enabled?: boolean;
+      running?: boolean;
+      port?: number;
+      path?: string;
+      user?: string;
+      error?: string;
+    };
+  };
   status: {
     foreground_app?: string;
     screen_on?: boolean;
@@ -852,6 +864,37 @@ interface AgentReport {
     memory_free_mb?: number;
     uptime_seconds?: number;
   } | null;
+}
+
+/** The agent's front camera stream: its address, and how to add it to Home Assistant. */
+function RtspInfo({ d, report }: { d: DeviceDetail; report: AgentReport }) {
+  const r = report.info.rtsp!;
+  if (!r.enabled) {
+    return (
+      <p className="small muted" style={{ margin: 0 }}>
+        Front camera stream: off. Turn it on in the KioskHub Agent app on the tablet (agent 0.2.0 or later).
+      </p>
+    );
+  }
+  // The tablet's own address: the agent address override is often a port forward, not the tablet.
+  const host = d.ip_address ?? report.address.split(':')[0];
+  const url = `rtsp://${r.user ?? 'kioskhub'}:<agent code>@${host}:${r.port ?? 8554}${r.path ?? '/front'}`;
+  return (
+    <div className="small stack" style={{ gap: 4 }}>
+      <div>
+        <b>Front camera stream</b>{' '}
+        {r.error ? <span className="badge critical">{r.error}</span> : <span className="badge good">On</span>}
+      </div>
+      <code className="mono" style={{ wordBreak: 'break-all' }}>
+        {url}
+      </code>
+      <span className="muted">
+        H.264 over RTSP (TCP). The password is the agent code shown on the tablet. The camera only runs while
+        something watches. In Home Assistant, add it with the Generic Camera integration (stream source), or
+        as a go2rtc / Frigate source.
+      </span>
+    </div>
+  );
 }
 
 function AgentCard({
@@ -892,8 +935,8 @@ function AgentCard({
       </h2>
       <p className="muted small" style={{ margin: 0 }}>
         An optional companion app for taps anywhere on the screen (FreeKiosk's own screens, Android dialogs,
-        other apps), swipes, recent apps and notifications, and full-screen live view. Install it on the
-        tablet, switch it on under Accessibility, then enter the code it shows.
+        other apps), swipes, recent apps and notifications, full-screen live view, an RTSP stream of the front
+        camera. Install it on the tablet, switch it on under Accessibility, then enter the code it shows.
       </p>
       <div>
         <button
@@ -968,6 +1011,7 @@ function AgentCard({
         )}
       </div>
       {testErr && <span className="badge critical">{testErr}</span>}
+      {report?.info.rtsp && <RtspInfo d={d} report={report} />}
       {report && (
         <div className="small">
           <span className="badge good">Connected</span> {report.address} · agent {report.info.version} ·
