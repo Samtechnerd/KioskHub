@@ -32,7 +32,9 @@ export async function onHeartbeat(ctx: Ctx, prev: Prev, t: Json): Promise<void> 
     await instantAlert(ctx, 'rebooted', prev.id, msg);
   }
 
-  const last = await ctx.db.query('SELECT max(ts) AS ts FROM telemetry_samples WHERE device_id = $1', [prev.id]);
+  const last = await ctx.db.query('SELECT max(ts) AS ts FROM telemetry_samples WHERE device_id = $1', [
+    prev.id,
+  ]);
   const lastTs = last.rows[0]?.ts ? new Date(last.rows[0].ts).getTime() : 0;
   if (now - lastTs >= ctx.cfg.telemetryIntervalSeconds * 1000 - 2000) {
     const b = (t.battery ?? {}) as Json;
@@ -65,5 +67,7 @@ export async function pruneHistory(ctx: Ctx): Promise<void> {
     `DELETE FROM commands WHERE created_at < now() - $1::interval AND status NOT IN ('pending', 'sent')`,
     [days],
   );
-  await ctx.db.query(`DELETE FROM alerts WHERE state = 'resolved' AND started_at < now() - $1::interval`, [days]);
+  await ctx.db.query(`DELETE FROM alerts WHERE state = 'resolved' AND started_at < now() - $1::interval`, [
+    days,
+  ]);
 }

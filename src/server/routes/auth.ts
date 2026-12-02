@@ -18,41 +18,57 @@ const Email = z
 let dummyHash: string | null = null;
 
 export async function authRoutes(app: FastifyInstance, ctx: Ctx) {
-  const userCount = async () => (await ctx.db.query('SELECT count(*)::int AS n FROM users')).rows[0].n as number;
+  const userCount = async () =>
+    (await ctx.db.query('SELECT count(*)::int AS n FROM users')).rows[0].n as number;
 
   app.get('/api/auth/status', async (req) => ({
     setupRequired: (await userCount()) === 0,
-    user: req.auth ? { id: req.auth.userId, email: req.auth.email, name: req.auth.name, role: req.auth.role } : null,
+    user: req.auth
+      ? { id: req.auth.userId, email: req.auth.email, name: req.auth.name, role: req.auth.role }
+      : null,
   }));
 
-  app.post('/api/auth/setup', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const body = z.object({ email: Email, name: z.string().trim().max(100).default(''), password: Password }).parse(req.body);
-    const hash = await hashPassword(body.password);
-    // Only while there is no user at all; the insert is conditional so two racing requests cannot both win.
-    const { rows } = await ctx.db.query(
-      `INSERT INTO users(email, name, password_hash, role)
+  app.post(
+    '/api/auth/setup',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = z
+        .object({ email: Email, name: z.string().trim().max(100).default(''), password: Password })
+        .parse(req.body);
+      const hash = await hashPassword(body.password);
+      // Only while there is no user at all; the insert is conditional so two racing requests cannot both win.
+      const { rows } = await ctx.db.query(
+        `INSERT INTO users(email, name, password_hash, role)
        SELECT $1, $2, $3, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users) RETURNING id`,
-      [body.email, body.name, hash],
-    );
-    if (!rows[0]) throw new HttpError(409, 'Setup is already done');
-    await createSession(ctx, reply, rows[0].id, req.headers['user-agent']);
-    await logActivity(ctx, 'user', `First administrator ${body.email} created`, { actor: body.email });
-    return { ok: true };
-  });
+        [body.email, body.name, hash],
+      );
+      if (!rows[0]) throw new HttpError(409, 'Setup is already done');
+      await createSession(ctx, reply, rows[0].id, req.headers['user-agent']);
+      await logActivity(ctx, 'user', `First administrator ${body.email} created`, { actor: body.email });
+      return { ok: true };
+    },
+  );
 
-  app.post('/api/auth/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const body = z.object({ email: Email, password: z.string().max(200) }).parse(req.body);
-    const { rows } = await ctx.db.query('SELECT id, password_hash FROM users WHERE email = $1', [body.email]);
-    const u = rows[0];
-    if (!u) {
-      dummyHash ??= await hashPassword('dummy-password');
-      await verifyPassword(body.password, dummyHash);
-      throw new HttpError(401, 'Wrong email or password');
-    }
-    if (!(await verifyPassword(body.password, u.password_hash))) throw new HttpError(401, 'Wrong email or password');
-    await createSession(ctx, reply, u.id, req.headers['user-agent']);
-    return { ok: true };
-  });
+  app.post(
+    '/api/auth/login',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const body = z.object({ email: Email, password: z.string().max(200) }).parse(req.body);
+      const { rows } = await ctx.db.query('SELECT id, password_hash FROM users WHERE email = $1', [
+        body.email,
+      ]);
+      const u = rows[0];
+      if (!u) {
+        dummyHash ??= await hashPassword('dummy-password');
+        await verifyPassword(body.password, dummyHash);
+        throw new HttpError(401, 'Wrong email or password');
+      }
+      if (!(await verifyPassword(body.password, u.password_hash)))
+        throw new HttpError(401, 'Wrong email or password');
+      await createSession(ctx, reply, u.id, req.headers['user-agent']);
+      return { ok: true };
+    },
+  );
 
   app.post('/api/auth/logout', async (req, reply) => {
     await destroySession(ctx, req, reply);
@@ -62,9 +78,14 @@ export async function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/api/me/password', async (req) => {
     if (!req.auth || req.auth.via !== 'session') throw new HttpError(401, 'Sign in first');
     const body = z.object({ current: z.string().max(200), password: Password }).parse(req.body);
-    const u = (await ctx.db.query('SELECT password_hash FROM users WHERE id = $1', [req.auth.userId])).rows[0];
-    if (!u || !(await verifyPassword(body.current, u.password_hash))) throw new HttpError(400, 'Current password is wrong');
-    await ctx.db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.auth.userId, await hashPassword(body.password)]);
+    const u = (await ctx.db.query('SELECT password_hash FROM users WHERE id = $1', [req.auth.userId]))
+      .rows[0];
+    if (!u || !(await verifyPassword(body.current, u.password_hash)))
+      throw new HttpError(400, 'Current password is wrong');
+    await ctx.db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [
+      req.auth.userId,
+      await hashPassword(body.password),
+    ]);
     return { ok: true };
   });
 }

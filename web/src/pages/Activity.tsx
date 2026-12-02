@@ -29,7 +29,12 @@ export function ActivityPage() {
         </a>
       </PageHead>
       <div className="row" style={{ marginBottom: 12 }}>
-        <select style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">
+        <select
+          style={{ width: 'auto' }}
+          value={kind}
+          onChange={(e) => setKind(e.target.value)}
+          aria-label="Kind"
+        >
           <option value="">All events</option>
           {kinds.map((k) => (
             <option key={k} value={k}>
@@ -59,7 +64,9 @@ export function ActivityPage() {
                   <td>
                     <span className="badge">{r.kind}</span>
                   </td>
-                  <td className="nowrap">{r.device_id ? <Link to={`/devices/${r.device_id}`}>{r.device_name}</Link> : '—'}</td>
+                  <td className="nowrap">
+                    {r.device_id ? <Link to={`/devices/${r.device_id}`}>{r.device_name}</Link> : '—'}
+                  </td>
                   <td>
                     {r.message}
                     {r.actor && <span className="faint small"> · {r.actor}</span>}

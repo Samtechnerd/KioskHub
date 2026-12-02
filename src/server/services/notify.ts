@@ -58,7 +58,8 @@ export async function sendToChannel(ctx: Ctx, ch: ChannelRow, n: Notification): 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       const secret = ctx.box.decrypt(ch.config.secret_enc);
       if (secret) {
-        headers['X-KioskHub-Signature'] = `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`;
+        headers['X-KioskHub-Signature'] =
+          `sha256=${crypto.createHmac('sha256', secret).update(body).digest('hex')}`;
       }
       const res = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(10000) });
       if (!res.ok) throw new Error(`Webhook answered HTTP ${res.status}`);
@@ -66,16 +67,27 @@ export async function sendToChannel(ctx: Ctx, ch: ChannelRow, n: Notification): 
     }
     case 'ntfy': {
       const url = String(ch.config.url ?? '');
-      if (!/^https?:\/\/[^/]+\/[^/]+/.test(url)) throw new Error('ntfy URL must look like https://ntfy.sh/your-topic');
+      if (!/^https?:\/\/[^/]+\/[^/]+/.test(url))
+        throw new Error('ntfy URL must look like https://ntfy.sh/your-topic');
       const headers: Record<string, string> = {
         Title: n.title,
         Priority: n.severity === 'warning' ? 'high' : 'default',
-        Tags: n.severity === 'resolved' ? 'white_check_mark' : n.severity === 'warning' ? 'warning' : 'information_source',
+        Tags:
+          n.severity === 'resolved'
+            ? 'white_check_mark'
+            : n.severity === 'warning'
+              ? 'warning'
+              : 'information_source',
         Click: deviceUrl,
       };
       const token = ctx.box.decrypt(ch.config.token_enc);
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(url, { method: 'POST', headers, body: n.message, signal: AbortSignal.timeout(10000) });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: n.message,
+        signal: AbortSignal.timeout(10000),
+      });
       if (!res.ok) throw new Error(`ntfy answered HTTP ${res.status}`);
       return;
     }

@@ -63,7 +63,12 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
 
   const NewToken = z.object({
     label: z.string().trim().max(100).default(''),
-    hours: z.number().int().min(1).max(24 * 365).default(ctx.cfg.enrollTokenHours),
+    hours: z
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 365)
+      .default(ctx.cfg.enrollTokenHours),
     max_uses: z.number().int().min(1).max(10000).nullable().default(1),
     group_id: z.number().int().nullable().default(null),
     profile_id: z.number().int().nullable().default(null),
@@ -136,7 +141,8 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
     let pushed = 0;
     if (before.profile_id !== b.profile_id) {
       const ids = await devicesInGroup(ctx.db, id);
-      if (ids.length) pushed = (await createCommands(ctx, ids, 'push_config', {}, { actor: actorName(req) })).length;
+      if (ids.length)
+        pushed = (await createCommands(ctx, ids, 'push_config', {}, { actor: actorName(req) })).length;
     }
     return { ok: true, pushed };
   });
@@ -149,15 +155,21 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.post('/api/groups/:id/members', async (req) => {
     const { id } = IdParam.parse(req.params);
-    const b = z.object({ device_ids: z.array(z.string().uuid()), remove: z.boolean().default(false) }).parse(req.body);
+    const b = z
+      .object({ device_ids: z.array(z.string().uuid()), remove: z.boolean().default(false) })
+      .parse(req.body);
     const g = (await ctx.db.query('SELECT profile_id FROM groups WHERE id = $1', [id])).rows[0];
     if (!g) throw new HttpError(404, 'Group not found');
     if (b.remove) {
-      await ctx.db.query('UPDATE devices SET group_id = NULL WHERE id = ANY($1::uuid[]) AND group_id = $2', [b.device_ids, id]);
+      await ctx.db.query('UPDATE devices SET group_id = NULL WHERE id = ANY($1::uuid[]) AND group_id = $2', [
+        b.device_ids,
+        id,
+      ]);
     } else {
       await ctx.db.query('UPDATE devices SET group_id = $2 WHERE id = ANY($1::uuid[])', [b.device_ids, id]);
     }
-    if (b.device_ids.length) await createCommands(ctx, b.device_ids, 'push_config', {}, { actor: actorName(req) });
+    if (b.device_ids.length)
+      await createCommands(ctx, b.device_ids, 'push_config', {}, { actor: actorName(req) });
     return { ok: true };
   });
 
@@ -178,7 +190,10 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
     description: z.string().max(2000).default(''),
     config: z.record(z.string(), z.unknown()).default({}),
     /** undefined = keep, '' = clear, digits = set */
-    pin: z.string().regex(/^(\d{4,6})?$/, 'PIN must be 4 to 6 digits').optional(),
+    pin: z
+      .string()
+      .regex(/^(\d{4,6})?$/, 'PIN must be 4 to 6 digits')
+      .optional(),
   });
 
   app.post('/api/profiles', async (req) => {
@@ -223,9 +238,13 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Start a profile from what a device runs today. */
   app.post('/api/profiles/from-device/:deviceId', async (req) => {
-    const deviceId = z.string().uuid().parse((req.params as any).deviceId);
+    const deviceId = z
+      .string()
+      .uuid()
+      .parse((req.params as any).deviceId);
     const b = z.object({ name: z.string().trim().min(1).max(100) }).parse(req.body);
-    const d = (await ctx.db.query('SELECT name, reported_config FROM devices WHERE id = $1', [deviceId])).rows[0];
+    const d = (await ctx.db.query('SELECT name, reported_config FROM devices WHERE id = $1', [deviceId]))
+      .rows[0];
     if (!d) throw new HttpError(404, 'Device not found');
     if (!d.reported_config) throw new HttpError(409, 'This device has not reported its configuration yet');
     try {
@@ -302,9 +321,14 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
         req.auth?.userId ?? null,
       ],
     );
-    await logActivity(ctx, 'apk', `APK ${saved.name} uploaded (${rows[0].package_name} ${rows[0].version_name})`, {
-      actor: actorName(req),
-    });
+    await logActivity(
+      ctx,
+      'apk',
+      `APK ${saved.name} uploaded (${rows[0].package_name} ${rows[0].version_name})`,
+      {
+        actor: actorName(req),
+      },
+    );
     return rows[0];
   });
 

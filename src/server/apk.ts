@@ -85,7 +85,11 @@ export function parseManifest(buf: Buffer): ApkInfo | null {
           else if (attrName === 'versionName') out.versionName = asString ?? '';
           else if (attrName === 'versionCode') {
             out.versionCode =
-              dataType === TYPE_INT_DEC || dataType === TYPE_INT_HEX ? data : asString ? Number(asString) || null : null;
+              dataType === TYPE_INT_DEC || dataType === TYPE_INT_HEX
+                ? data
+                : asString
+                  ? Number(asString) || null
+                  : null;
           }
         }
         return out;

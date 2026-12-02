@@ -40,7 +40,13 @@ export function LoginPage({ setup, onDone }: { setup: boolean; onDone: () => Pro
         <ErrorBox error={error} />
         <label className="field">
           Email or user name
-          <input value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+          <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            required
+            autoFocus
+          />
         </label>
         {setup && (
           <label className="field">
@@ -62,7 +68,13 @@ export function LoginPage({ setup, onDone }: { setup: boolean; onDone: () => Pro
         {setup && (
           <label className="field">
             Repeat password
-            <input type="password" value={password2} onChange={(e) => setPassword2(e.target.value)} autoComplete="new-password" required />
+            <input
+              type="password"
+              value={password2}
+              onChange={(e) => setPassword2(e.target.value)}
+              autoComplete="new-password"
+              required
+            />
           </label>
         )}
         <button className="btn primary" disabled={busy}>

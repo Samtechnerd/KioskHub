@@ -54,7 +54,15 @@ export const COMMANDS: CommandDef[] = [
     label: 'Launch app',
     channel: 'command',
     category: 'Content',
-    params: [{ name: 'package_name', label: 'Package', kind: 'text', required: true, placeholder: 'com.example.app' }],
+    params: [
+      {
+        name: 'package_name',
+        label: 'Package',
+        kind: 'text',
+        required: true,
+        placeholder: 'com.example.app',
+      },
+    ],
   },
   { type: 'screen_on', label: 'Screen on', channel: 'command', category: 'Screen' },
   { type: 'screen_off', label: 'Screen off', channel: 'command', category: 'Screen' },
@@ -120,7 +128,13 @@ export const COMMANDS: CommandDef[] = [
   },
   { type: 'push_config', label: 'Re-push configuration', channel: 'config', category: 'System' },
   { type: 'kiosk_lock', label: 'Lock (kiosk mode on)', channel: 'config', category: 'Security' },
-  { type: 'kiosk_unlock', label: 'Unlock (kiosk mode off)', channel: 'config', category: 'Security', confirm: true },
+  {
+    type: 'kiosk_unlock',
+    label: 'Unlock (kiosk mode off)',
+    channel: 'config',
+    category: 'Security',
+    confirm: true,
+  },
   {
     type: 'set_pin',
     label: 'Set PIN',
@@ -132,4 +146,6 @@ export const COMMANDS: CommandDef[] = [
   },
 ];
 
-export const COMMAND_BY_TYPE: Record<string, CommandDef> = Object.fromEntries(COMMANDS.map((c) => [c.type, c]));
+export const COMMAND_BY_TYPE: Record<string, CommandDef> = Object.fromEntries(
+  COMMANDS.map((c) => [c.type, c]),
+);

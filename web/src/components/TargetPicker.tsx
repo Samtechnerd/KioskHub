@@ -6,14 +6,23 @@ export interface TargetValue {
   id: string;
 }
 
-export function TargetPicker({ value, onChange }: { value: TargetValue; onChange: (v: TargetValue) => void }) {
+export function TargetPicker({
+  value,
+  onChange,
+}: {
+  value: TargetValue;
+  onChange: (v: TargetValue) => void;
+}) {
   const devices = useApi<Device[]>('/api/devices');
   const groups = useApi<Group[]>('/api/groups');
   return (
     <div className="form-grid">
       <label className="field">
         Target
-        <select value={value.type} onChange={(e) => onChange({ type: e.target.value as TargetValue['type'], id: '' })}>
+        <select
+          value={value.type}
+          onChange={(e) => onChange({ type: e.target.value as TargetValue['type'], id: '' })}
+        >
           <option value="all">All devices</option>
           <option value="group">A group</option>
           <option value="device">One device</option>

@@ -16,14 +16,15 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   }
   const res = await fetch(url, init);
   const text = await res.text();
-  let data: any = null;
+  let data: any;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
     data = text;
   }
   if (!res.ok) {
-    if (res.status === 401 && !url.startsWith('/api/auth/')) window.dispatchEvent(new Event('kh:unauthorized'));
+    if (res.status === 401 && !url.startsWith('/api/auth/'))
+      window.dispatchEvent(new Event('kh:unauthorized'));
     throw new ApiError(res.status, data?.error ?? `HTTP ${res.status}`);
   }
   return data as T;

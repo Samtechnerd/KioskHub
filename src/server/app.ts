@@ -28,7 +28,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = path.resolve(here, '../../web/dist');
 
 /** Paths under /api/ reachable without a user session. */
-const PUBLIC_API = new Set(['/api/health', '/api/auth/status', '/api/auth/login', '/api/auth/setup', '/api/auth/logout']);
+const PUBLIC_API = new Set([
+  '/api/health',
+  '/api/auth/status',
+  '/api/auth/login',
+  '/api/auth/setup',
+  '/api/auth/logout',
+]);
 /** Writes a viewer may still do (their own account). */
 const VIEWER_WRITES = [/^\/api\/auth\/logout$/, /^\/api\/me\/password$/, /^\/api\/tokens(\/\d+)?$/];
 
@@ -88,7 +94,8 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
       return reply.code(400).send({ error: `${first.path.join('.') || 'body'}: ${first.message}` });
     }
     if (err instanceof HttpError) return reply.code(err.statusCode).send({ error: err.message });
-    if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
+    if (err.statusCode && err.statusCode < 500)
+      return reply.code(err.statusCode).send({ error: err.message });
     req.log.error({ err }, 'request failed');
     return reply.code(500).send({ error: 'Internal error' });
   });
@@ -104,7 +111,7 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
       if (req.auth.via === 'session') {
         // CSRF: cookies are SameSite=Lax; also refuse a foreign Origin outright.
         const origin = req.headers.origin;
-        let originHost: string | null = null;
+        let originHost: string | null;
         try {
           originHost = origin ? new URL(origin).host : null;
         } catch {
@@ -162,10 +169,30 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
     mqtt?.start();
     const safe = (name: string, fn: () => Promise<unknown>) => () =>
       void fn().catch((e) => app.log.warn({ err: (e as Error).message }, `${name} failed`));
-    timers.push(setInterval(safe('expire', () => expireCommands(ctx)), 30_000));
-    timers.push(setInterval(safe('alerts', () => evaluateAlerts(ctx)), 30_000));
-    timers.push(setInterval(safe('prune', () => pruneHistory(ctx)), 3_600_000));
-    timers.push(setInterval(safe('thumbnails', () => autoThumbnails(ctx)), 60_000));
+    timers.push(
+      setInterval(
+        safe('expire', () => expireCommands(ctx)),
+        30_000,
+      ),
+    );
+    timers.push(
+      setInterval(
+        safe('alerts', () => evaluateAlerts(ctx)),
+        30_000,
+      ),
+    );
+    timers.push(
+      setInterval(
+        safe('prune', () => pruneHistory(ctx)),
+        3_600_000,
+      ),
+    );
+    timers.push(
+      setInterval(
+        safe('thumbnails', () => autoThumbnails(ctx)),
+        60_000,
+      ),
+    );
   }
 
   return {
@@ -190,5 +217,6 @@ async function autoThumbnails(ctx: Ctx) {
         AND NOT EXISTS (SELECT 1 FROM commands c WHERE c.device_id = d.id AND c.type = 'screenshot' AND c.status IN ('pending','sent'))`,
     [ctx.cfg.offlineAfterSeconds, ctx.cfg.thumbnailMinutes, ctx.cfg.autoThumbnails],
   );
-  for (const r of rows) await createCommands(ctx, [r.id], 'screenshot', {}, { source: 'system', actor: 'thumbnails' });
+  for (const r of rows)
+    await createCommands(ctx, [r.id], 'screenshot', {}, { source: 'system', actor: 'thumbnails' });
 }

@@ -36,7 +36,14 @@ function describe(cron: string): string {
   if (m[3] === '0,6' || m[3] === '6,0') return `Weekends at ${time}`;
   return `${m[3]
     .split(',')
-    .map((d) => (d.includes('-') ? d.split('-').map((x) => DAYS[+x]).join('–') : DAYS[+d]))
+    .map((d) =>
+      d.includes('-')
+        ? d
+            .split('-')
+            .map((x) => DAYS[+x])
+            .join('–')
+        : DAYS[+d],
+    )
     .join(', ')} at ${time}`;
 }
 
@@ -56,11 +63,14 @@ export function SchedulesPage() {
     }
   };
   const toggle = async (s: Schedule) => {
-    await api.put(`/api/schedules/${s.id}`, { ...s, enabled: !s.enabled }).catch((e) => toast(e.message, true));
+    await api
+      .put(`/api/schedules/${s.id}`, { ...s, enabled: !s.enabled })
+      .catch((e) => toast(e.message, true));
     list.reload();
   };
   const del = async (s: Schedule) => {
-    if (!(await confirm('Delete schedule', `Delete "${s.name}"?`, { danger: true, confirm: 'Delete' }))) return;
+    if (!(await confirm('Delete schedule', `Delete "${s.name}"?`, { danger: true, confirm: 'Delete' })))
+      return;
     await api.del(`/api/schedules/${s.id}`);
     list.reload();
   };
@@ -79,7 +89,9 @@ export function SchedulesPage() {
         <Loading />
       ) : list.data.length === 0 ? (
         <div className="card">
-          <Empty title="No schedules">Turn screens off at night, reload pages every morning, change the URL for opening hours…</Empty>
+          <Empty title="No schedules">
+            Turn screens off at night, reload pages every morning, change the URL for opening hours…
+          </Empty>
         </div>
       ) : (
         <div className="card table-wrap">
@@ -99,7 +111,11 @@ export function SchedulesPage() {
                 <tr key={s.id} style={{ opacity: s.enabled ? 1 : 0.55 }}>
                   <td>
                     <b>{s.name}</b>
-                    {!s.enabled && <span className="badge" style={{ marginLeft: 6 }}>Paused</span>}
+                    {!s.enabled && (
+                      <span className="badge" style={{ marginLeft: 6 }}>
+                        Paused
+                      </span>
+                    )}
                   </td>
                   <td>
                     {describe(s.cron)}
@@ -109,12 +125,20 @@ export function SchedulesPage() {
                   </td>
                   <td>
                     {COMMAND_BY_TYPE[s.action]?.label ?? s.action}
-                    {Object.keys(s.params).length > 0 && <div className="faint small">{Object.values(s.params).join(', ')}</div>}
+                    {Object.keys(s.params).length > 0 && (
+                      <div className="faint small">{Object.values(s.params).join(', ')}</div>
+                    )}
                   </td>
                   <td>{s.target_name ?? '(deleted)'}</td>
                   <td className="small">
-                    {s.enabled && s.next_run ? <span title={dateTime(s.next_run)}>next {until(s.next_run)}</span> : '—'}
-                    <div className="faint">{s.last_run_at ? `last ${ago(s.last_run_at)}: ${s.last_result}` : 'never ran'}</div>
+                    {s.enabled && s.next_run ? (
+                      <span title={dateTime(s.next_run)}>next {until(s.next_run)}</span>
+                    ) : (
+                      '—'
+                    )}
+                    <div className="faint">
+                      {s.last_run_at ? `last ${ago(s.last_run_at)}: ${s.last_result}` : 'never ran'}
+                    </div>
                   </td>
                   <td className="right nowrap">
                     {isAdmin && (
@@ -128,7 +152,11 @@ export function SchedulesPage() {
                         <button className="btn sm icon" onClick={() => setEdit(s)} aria-label="Edit">
                           <Icon name="edit" size={15} />
                         </button>{' '}
-                        <button className="btn sm icon danger" onClick={() => void del(s)} aria-label="Delete">
+                        <button
+                          className="btn sm icon danger"
+                          onClick={() => void del(s)}
+                          aria-label="Delete"
+                        >
                           <Icon name="trash" size={15} />
                         </button>
                       </>
@@ -140,17 +168,35 @@ export function SchedulesPage() {
           </table>
         </div>
       )}
-      {edit && <ScheduleEditor s={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), list.reload())} />}
+      {edit && (
+        <ScheduleEditor
+          s={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => (setEdit(null), list.reload())}
+        />
+      )}
     </>
   );
 }
 
-function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose: () => void; onSaved: () => void }) {
+function ScheduleEditor({
+  s,
+  onClose,
+  onSaved,
+}: {
+  s: Partial<Schedule>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const [name, setName] = useState(s.name ?? '');
-  const [mode, setMode] = useState<'simple' | 'cron'>(s.cron && describe(s.cron) === s.cron ? 'cron' : 'simple');
+  const [mode, setMode] = useState<'simple' | 'cron'>(
+    s.cron && describe(s.cron) === s.cron ? 'cron' : 'simple',
+  );
   const parsed = /^(\d{1,2}) (\d{1,2}) \* \* (.+)$/.exec(s.cron ?? '');
-  const [time, setTime] = useState(parsed ? `${parsed[2].padStart(2, '0')}:${parsed[1].padStart(2, '0')}` : '23:00');
+  const [time, setTime] = useState(
+    parsed ? `${parsed[2].padStart(2, '0')}:${parsed[1].padStart(2, '0')}` : '23:00',
+  );
   const [days, setDays] = useState<string>(parsed ? parsed[3] : '*');
   const [cron, setCron] = useState(s.cron ?? '0 23 * * *');
   const [tz, setTz] = useState(s.timezone ?? browserTz);
@@ -160,9 +206,13 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
   const [preview, setPreview] = useState<{ valid: boolean; next?: string[]; error?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const effective = mode === 'simple' ? `${Number(time.split(':')[1])} ${Number(time.split(':')[0])} * * ${days}` : cron;
+  const effective =
+    mode === 'simple' ? `${Number(time.split(':')[1])} ${Number(time.split(':')[0])} * * ${days}` : cron;
   useEffect(() => {
-    const t = setTimeout(() => void api.post('/api/schedules/preview', { cron: effective, timezone: tz }).then(setPreview), 300);
+    const t = setTimeout(
+      () => void api.post('/api/schedules/preview', { cron: effective, timezone: tz }).then(setPreview),
+      300,
+    );
     return () => clearTimeout(t);
   }, [effective, tz]);
 
@@ -177,7 +227,9 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
       target_id: target.type === 'all' ? null : target.id,
       action,
       params: Object.fromEntries(
-        (def.params ?? []).filter((p) => params[p.name] !== undefined && params[p.name] !== '').map((p) => [p.name, p.kind === 'number' ? Number(params[p.name]) : params[p.name]]),
+        (def.params ?? [])
+          .filter((p) => params[p.name] !== undefined && params[p.name] !== '')
+          .map((p) => [p.name, p.kind === 'number' ? Number(params[p.name]) : params[p.name]]),
       ),
       enabled: s.enabled ?? true,
     };
@@ -210,13 +262,27 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
         <ErrorBox error={error} />
         <label className="field">
           Name
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Screens off at night" required autoFocus />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Screens off at night"
+            required
+            autoFocus
+          />
         </label>
         <div className="row">
-          <button type="button" className={`btn sm ${mode === 'simple' ? 'primary' : ''}`} onClick={() => setMode('simple')}>
+          <button
+            type="button"
+            className={`btn sm ${mode === 'simple' ? 'primary' : ''}`}
+            onClick={() => setMode('simple')}
+          >
             Simple
           </button>
-          <button type="button" className={`btn sm ${mode === 'cron' ? 'primary' : ''}`} onClick={() => setMode('cron')}>
+          <button
+            type="button"
+            className={`btn sm ${mode === 'cron' ? 'primary' : ''}`}
+            onClick={() => setMode('cron')}
+          >
             Cron expression
           </button>
         </div>
@@ -251,7 +317,18 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
             Time zone
             <input value={tz} onChange={(e) => setTz(e.target.value)} list="tz-list" required />
             <datalist id="tz-list">
-              {[browserTz, 'UTC', 'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Asia/Tokyo', 'Australia/Sydney'].map((z) => (
+              {[
+                browserTz,
+                'UTC',
+                'Europe/London',
+                'Europe/Paris',
+                'Europe/Berlin',
+                'America/New_York',
+                'America/Chicago',
+                'America/Los_Angeles',
+                'Asia/Tokyo',
+                'Australia/Sydney',
+              ].map((z) => (
                 <option key={z} value={z} />
               ))}
             </datalist>
@@ -259,7 +336,13 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
         </div>
         {preview &&
           (preview.valid ? (
-            <div className="muted small">Next runs: {preview.next?.slice(0, 3).map((n) => dateTime(n)).join(' · ')}</div>
+            <div className="muted small">
+              Next runs:{' '}
+              {preview.next
+                ?.slice(0, 3)
+                .map((n) => dateTime(n))
+                .join(' · ')}
+            </div>
           ) : (
             <ErrorBox error={`Invalid schedule: ${preview.error}`} />
           ))}
@@ -279,7 +362,11 @@ function ScheduleEditor({ s, onClose, onSaved }: { s: Partial<Schedule>; onClose
             <label key={p.name} className="field">
               {p.label}
               {p.kind === 'textarea' ? (
-                <textarea value={params[p.name] ?? ''} required={p.required} onChange={(e) => setParams({ ...params, [p.name]: e.target.value })} />
+                <textarea
+                  value={params[p.name] ?? ''}
+                  required={p.required}
+                  onChange={(e) => setParams({ ...params, [p.name]: e.target.value })}
+                />
               ) : (
                 <input
                   type={p.kind === 'number' ? 'number' : 'text'}

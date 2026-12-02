@@ -47,17 +47,32 @@ export function ApksPage() {
   };
 
   const del = async (a: Apk) => {
-    if (!(await confirm('Delete APK', `Delete ${a.filename}? Installed apps are not affected.`, { danger: true, confirm: 'Delete' }))) return;
+    if (
+      !(await confirm('Delete APK', `Delete ${a.filename}? Installed apps are not affected.`, {
+        danger: true,
+        confirm: 'Delete',
+      }))
+    )
+      return;
     await api.del(`/api/apks/${a.id}`).catch((e) => toast(e.message, true));
     apks.reload();
   };
 
   return (
     <>
-      <PageHead title="Apps (APK distribution)" sub="Upload an APK, then install or update it silently on devices.">
+      <PageHead
+        title="Apps (APK distribution)"
+        sub="Upload an APK, then install or update it silently on devices."
+      >
         {isAdmin && (
           <>
-            <input ref={fileRef} type="file" accept=".apk,application/vnd.android.package-archive" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".apk,application/vnd.android.package-archive"
+              hidden
+              onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
+            />
             <button className="btn primary" disabled={uploading} onClick={() => fileRef.current?.click()}>
               <Icon name="apk" /> {uploading ? 'Uploading…' : 'Upload APK'}
             </button>
@@ -66,9 +81,10 @@ export function ApksPage() {
       </PageHead>
       {info.data && !info.data.https && (
         <div className="warn-box small" style={{ marginBottom: 14 }}>
-          <b>Real tablets will refuse these installs</b> while PUBLIC_URL is not https ({info.data.public_url}): FreeKiosk only installs
-          APKs downloaded over HTTPS. Put KioskHub behind a reverse proxy with a certificate (Caddy, Nginx Proxy Manager, Traefik) and set
-          PUBLIC_URL to the https address. Silent installs also need FreeKiosk to be Device Owner.
+          <b>Real tablets will refuse these installs</b> while PUBLIC_URL is not https ({info.data.public_url}
+          ): FreeKiosk only installs APKs downloaded over HTTPS. Put KioskHub behind a reverse proxy with a
+          certificate (Caddy, Nginx Proxy Manager, Traefik) and set PUBLIC_URL to the https address. Silent
+          installs also need FreeKiosk to be Device Owner.
         </div>
       )}
       <ErrorBox error={apks.error} />
@@ -76,7 +92,9 @@ export function ApksPage() {
         <Loading />
       ) : apks.data.length === 0 ? (
         <div className="card">
-          <Empty title="No APK uploaded">Upload a FreeKiosk release (self-update) or any app you want on your kiosks.</Empty>
+          <Empty title="No APK uploaded">
+            Upload a FreeKiosk release (self-update) or any app you want on your kiosks.
+          </Empty>
         </div>
       ) : (
         <div className="card table-wrap">
@@ -117,7 +135,11 @@ export function ApksPage() {
                         <button className="btn sm primary" onClick={() => setInstallFor(a)}>
                           Install…
                         </button>{' '}
-                        <button className="btn sm icon danger" onClick={() => void del(a)} aria-label="Delete">
+                        <button
+                          className="btn sm icon danger"
+                          onClick={() => void del(a)}
+                          aria-label="Delete"
+                        >
                           <Icon name="trash" size={15} />
                         </button>
                       </>
@@ -129,7 +151,13 @@ export function ApksPage() {
           </table>
         </div>
       )}
-      {installFor && <InstallDialog apk={installFor} onClose={() => setInstallFor(null)} onDone={() => (setInstallFor(null), apks.reload())} />}
+      {installFor && (
+        <InstallDialog
+          apk={installFor}
+          onClose={() => setInstallFor(null)}
+          onDone={() => (setInstallFor(null), apks.reload())}
+        />
+      )}
       {statusFor && <InstallStatus apk={statusFor} onClose={() => setStatusFor(null)} />}
     </>
   );
@@ -142,7 +170,11 @@ function InstallDialog({ apk, onClose, onDone }: { apk: Apk; onClose: () => void
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const r = await api.post<{ commands: unknown[] }>('/api/commands', { type: 'install_apk', params: { apk_id: apk.id }, ...targetBody(target) });
+      const r = await api.post<{ commands: unknown[] }>('/api/commands', {
+        type: 'install_apk',
+        params: { apk_id: apk.id },
+        ...targetBody(target),
+      });
       toast(`Install queued on ${r.commands.length} device(s)`);
       onDone();
     } catch (err: any) {
@@ -168,8 +200,8 @@ function InstallDialog({ apk, onClose, onDone }: { apk: Apk; onClose: () => void
         <ErrorBox error={error} />
         <TargetPicker value={target} onChange={setTarget} />
         <div className="muted small">
-          Devices download the APK with their own key at the next heartbeat and report the result. An update of FreeKiosk itself
-          restarts the app; its result is reported when it comes back.
+          Devices download the APK with their own key at the next heartbeat and report the result. An update
+          of FreeKiosk itself restarts the app; its result is reported when it comes back.
         </div>
         <div className="mono small faint">SHA-256 {apk.sha256}</div>
       </form>

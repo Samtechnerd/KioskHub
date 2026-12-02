@@ -38,7 +38,9 @@ async function authDevice(ctx: Ctx, req: FastifyRequest, deviceId?: string): Pro
   const h = req.headers.authorization ?? '';
   const m = /^Bearer\s+(.+)$/i.exec(h);
   if (!m) return null;
-  const { rows } = await ctx.db.query<DeviceRow>('SELECT * FROM devices WHERE api_key_hash = $1', [sha256(m[1].trim())]);
+  const { rows } = await ctx.db.query<DeviceRow>('SELECT * FROM devices WHERE api_key_hash = $1', [
+    sha256(m[1].trim()),
+  ]);
   const d = rows[0];
   if (!d) return null;
   if (deviceId !== undefined && d.id !== deviceId) return null;
@@ -293,10 +295,10 @@ export async function protocolRoutes(app: FastifyInstance, ctx: Ctx) {
     const d = await authDevice(ctx, req);
     if (!d) return unauthorized(reply);
     const body = (req.body ?? {}) as Json;
-    const { rows } = await ctx.db.query('SELECT id, type, status FROM commands WHERE id::text = $1 AND device_id = $2', [
-      req.params.cmdId,
-      d.id,
-    ]);
+    const { rows } = await ctx.db.query(
+      'SELECT id, type, status FROM commands WHERE id::text = $1 AND device_id = $2',
+      [req.params.cmdId, d.id],
+    );
     const cmd = rows[0];
     if (!cmd) return reply.code(404).send({ error: 'Unknown command' });
     if (cmd.status === 'success' || cmd.status === 'error') return { status: 'ok' };
@@ -304,10 +306,20 @@ export async function protocolRoutes(app: FastifyInstance, ctx: Ctx) {
     const err = ok ? null : str(body.error_message, 2000) || 'Unknown error';
     await completeCommand(ctx, cmd.id, ok ? 'success' : 'error', body.result ?? null, err);
     if (!ok) {
-      await logActivity(ctx, 'command_failed', `${d.name}: ${COMMAND_BY_TYPE[cmd.type]?.label ?? cmd.type} failed: ${err}`, {
-        deviceId: d.id,
-      });
-      await instantAlert(ctx, 'command_failed', d.id, `${d.name}: ${COMMAND_BY_TYPE[cmd.type]?.label ?? cmd.type} failed: ${err}`);
+      await logActivity(
+        ctx,
+        'command_failed',
+        `${d.name}: ${COMMAND_BY_TYPE[cmd.type]?.label ?? cmd.type} failed: ${err}`,
+        {
+          deviceId: d.id,
+        },
+      );
+      await instantAlert(
+        ctx,
+        'command_failed',
+        d.id,
+        `${d.name}: ${COMMAND_BY_TYPE[cmd.type]?.label ?? cmd.type} failed: ${err}`,
+      );
     } else if (cmd.type === 'install_apk') {
       await logActivity(ctx, 'apk', `${d.name}: APK installed`, { deviceId: d.id, data: body.result });
     }

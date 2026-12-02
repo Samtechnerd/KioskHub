@@ -34,11 +34,12 @@ export async function resolveTargets(
   ctx: Ctx,
   t: { device_ids?: string[]; group_id?: number | null; all?: boolean },
 ): Promise<string[]> {
-  if (t.all) return (await ctx.db.query('SELECT id FROM devices WHERE NOT force_unenroll')).rows.map((r) => r.id);
+  if (t.all)
+    return (await ctx.db.query('SELECT id FROM devices WHERE NOT force_unenroll')).rows.map((r) => r.id);
   if (t.group_id) {
-    return (await ctx.db.query('SELECT id FROM devices WHERE group_id = $1 AND NOT force_unenroll', [t.group_id])).rows.map(
-      (r) => r.id,
-    );
+    return (
+      await ctx.db.query('SELECT id FROM devices WHERE group_id = $1 AND NOT force_unenroll', [t.group_id])
+    ).rows.map((r) => r.id);
   }
   return t.device_ids ?? [];
 }
@@ -88,7 +89,8 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   app.patch<{ Params: { id: string } }>('/api/devices/:id', async (req) => {
     const id = Uuid.parse(req.params.id);
     const body = Patch.parse(req.body);
-    const before = (await ctx.db.query('SELECT group_id, profile_id, name FROM devices WHERE id = $1', [id])).rows[0];
+    const before = (await ctx.db.query('SELECT group_id, profile_id, name FROM devices WHERE id = $1', [id]))
+      .rows[0];
     if (!before) throw new HttpError(404, 'Device not found');
     const sets: string[] = [];
     const vals: unknown[] = [id];
@@ -136,16 +138,19 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     return { ok: true, deleted: false };
   });
 
-  app.get<{ Params: { id: string }; Querystring: { hours?: string } }>('/api/devices/:id/history', async (req) => {
-    const id = Uuid.parse(req.params.id);
-    const hours = Math.min(Math.max(Number(req.query.hours) || 24, 1), 24 * 90);
-    const { rows } = await ctx.db.query(
-      `SELECT ts, battery, charging, wifi_dbm, free_storage_mb, free_memory_mb, uptime_s, screen_on, brightness
+  app.get<{ Params: { id: string }; Querystring: { hours?: string } }>(
+    '/api/devices/:id/history',
+    async (req) => {
+      const id = Uuid.parse(req.params.id);
+      const hours = Math.min(Math.max(Number(req.query.hours) || 24, 1), 24 * 90);
+      const { rows } = await ctx.db.query(
+        `SELECT ts, battery, charging, wifi_dbm, free_storage_mb, free_memory_mb, uptime_s, screen_on, brightness
          FROM telemetry_samples WHERE device_id = $1 AND ts > now() - make_interval(hours => $2) ORDER BY ts`,
-      [id, hours],
-    );
-    return rows;
-  });
+        [id, hours],
+      );
+      return rows;
+    },
+  );
 
   // ── Commands ─────────────────────────────────────────────────────────────────
   const Send = z.object({
@@ -166,29 +171,32 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
     return { commands: created };
   });
 
-  app.get<{ Querystring: { device_id?: string; limit?: string; batch_id?: string } }>('/api/commands', async (req) => {
-    const limit = Math.min(Number(req.query.limit) || 50, 500);
-    const where: string[] = [];
-    const vals: unknown[] = [];
-    if (req.query.device_id) {
-      vals.push(Uuid.parse(req.query.device_id));
-      where.push(`c.device_id = $${vals.length}`);
-    }
-    if (req.query.batch_id) {
-      vals.push(Uuid.parse(req.query.batch_id));
-      where.push(`c.batch_id = $${vals.length}`);
-    }
-    vals.push(limit);
-    const { rows } = await ctx.db.query(
-      `SELECT c.id, c.device_id, d.name AS device_name, c.type, c.params, c.channel, c.status, c.source, c.created_by,
+  app.get<{ Querystring: { device_id?: string; limit?: string; batch_id?: string } }>(
+    '/api/commands',
+    async (req) => {
+      const limit = Math.min(Number(req.query.limit) || 50, 500);
+      const where: string[] = [];
+      const vals: unknown[] = [];
+      if (req.query.device_id) {
+        vals.push(Uuid.parse(req.query.device_id));
+        where.push(`c.device_id = $${vals.length}`);
+      }
+      if (req.query.batch_id) {
+        vals.push(Uuid.parse(req.query.batch_id));
+        where.push(`c.batch_id = $${vals.length}`);
+      }
+      vals.push(limit);
+      const { rows } = await ctx.db.query(
+        `SELECT c.id, c.device_id, d.name AS device_name, c.type, c.params, c.channel, c.status, c.source, c.created_by,
               c.created_at, c.sent_at, c.completed_at, c.expires_at, c.result, c.error_message, c.batch_id, c.apk_id
          FROM commands c JOIN devices d ON d.id = c.device_id
         ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
         ORDER BY c.created_at DESC LIMIT $${vals.length}`,
-      vals,
-    );
-    return rows;
-  });
+        vals,
+      );
+      return rows;
+    },
+  );
 
   app.post<{ Params: { id: string } }>('/api/commands/:id/cancel', async (req) => {
     const id = Uuid.parse(req.params.id);
@@ -220,30 +228,35 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   // ── Activity ─────────────────────────────────────────────────────────────────
-  app.get<{ Querystring: { device_id?: string; limit?: string; format?: string } }>('/api/activity', async (req, reply) => {
-    const limit = Math.min(Number(req.query.limit) || 100, req.query.format === 'csv' ? 100000 : 1000);
-    const vals: unknown[] = [limit];
-    let where = '';
-    if (req.query.device_id) {
-      vals.push(Uuid.parse(req.query.device_id));
-      where = 'WHERE a.device_id = $2';
-    }
-    const { rows } = await ctx.db.query(
-      `SELECT a.id, a.ts, a.device_id, d.name AS device_name, a.kind, a.message, a.actor
+  app.get<{ Querystring: { device_id?: string; limit?: string; format?: string } }>(
+    '/api/activity',
+    async (req, reply) => {
+      const limit = Math.min(Number(req.query.limit) || 100, req.query.format === 'csv' ? 100000 : 1000);
+      const vals: unknown[] = [limit];
+      let where = '';
+      if (req.query.device_id) {
+        vals.push(Uuid.parse(req.query.device_id));
+        where = 'WHERE a.device_id = $2';
+      }
+      const { rows } = await ctx.db.query(
+        `SELECT a.id, a.ts, a.device_id, d.name AS device_name, a.kind, a.message, a.actor
          FROM activity a LEFT JOIN devices d ON d.id = a.device_id ${where} ORDER BY a.ts DESC, a.id DESC LIMIT $1`,
-      vals,
-    );
-    if (req.query.format === 'csv') {
-      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const lines = ['time,device,kind,message,actor'].concat(
-        rows.map((r) => [new Date(r.ts).toISOString(), r.device_name, r.kind, r.message, r.actor].map(esc).join(',')),
+        vals,
       );
-      reply.header('Content-Type', 'text/csv; charset=utf-8');
-      reply.header('Content-Disposition', 'attachment; filename="activity.csv"');
-      return lines.join('\n') + '\n';
-    }
-    return rows;
-  });
+      if (req.query.format === 'csv') {
+        const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = ['time,device,kind,message,actor'].concat(
+          rows.map((r) =>
+            [new Date(r.ts).toISOString(), r.device_name, r.kind, r.message, r.actor].map(esc).join(','),
+          ),
+        );
+        reply.header('Content-Type', 'text/csv; charset=utf-8');
+        reply.header('Content-Disposition', 'attachment; filename="activity.csv"');
+        return lines.join('\n') + '\n';
+      }
+      return rows;
+    },
+  );
 
   // ── LAN bridge (read-only status straight from the tablet) ───────────────────
   app.get<{ Params: { id: string } }>('/api/devices/:id/lan/status', async (req) => {

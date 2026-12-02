@@ -58,7 +58,10 @@ export function CommandPanel({
 
   const click = async (def: CommandDef) => {
     if (def.params?.length) return setForm(def);
-    if (def.confirm && !(await confirm(def.label, `${def.label} on ${target.label}?`, { danger: true, confirm: def.label }))) {
+    if (
+      def.confirm &&
+      !(await confirm(def.label, `${def.label} on ${target.label}?`, { danger: true, confirm: def.label }))
+    ) {
       return;
     }
     await send(def);
@@ -75,7 +78,13 @@ export function CommandPanel({
             {!compact && <h3>{cat}</h3>}
             <div className="row">
               {items.map((c) => (
-                <button key={c.type} className="btn sm" disabled={busy !== null} onClick={() => void click(c)} title={NOTES[c.channel]}>
+                <button
+                  key={c.type}
+                  className="btn sm"
+                  disabled={busy !== null}
+                  onClick={() => void click(c)}
+                  title={NOTES[c.channel]}
+                >
                   {busy === c.type ? '…' : c.label}
                   {c.params?.length ? '…' : ''}
                 </button>
@@ -84,7 +93,9 @@ export function CommandPanel({
           </div>
         );
       })}
-      {form && <ParamForm def={form} target={target} onClose={() => setForm(null)} onSend={(p) => send(form, p)} />}
+      {form && (
+        <ParamForm def={form} target={target} onClose={() => setForm(null)} onSend={(p) => send(form, p)} />
+      )}
     </div>
   );
 }
@@ -101,7 +112,9 @@ function ParamForm({
   onSend: (params: Record<string, unknown>) => Promise<boolean>;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries((def.params ?? []).map((p) => [p.name, p.kind === 'number' ? String(p.max === 100 ? 70 : '') : ''])),
+    Object.fromEntries(
+      (def.params ?? []).map((p) => [p.name, p.kind === 'number' ? String(p.max === 100 ? 70 : '') : '']),
+    ),
   );
   const apks = useApi<any[]>(def.params?.some((p) => p.kind === 'apk') ? '/api/apks' : null);
   const [sending, setSending] = useState(false);
@@ -160,7 +173,11 @@ function ParamForm({
                 <b style={{ width: 44, textAlign: 'right' }}>{values[p.name] || 0}%</b>
               </div>
             ) : p.kind === 'apk' ? (
-              <select required value={values[p.name]} onChange={(e) => setValues({ ...values, [p.name]: e.target.value })}>
+              <select
+                required
+                value={values[p.name]}
+                onChange={(e) => setValues({ ...values, [p.name]: e.target.value })}
+              >
                 <option value="">Choose an uploaded APK…</option>
                 {(apks.data ?? []).map((a) => (
                   <option key={a.id} value={a.id}>

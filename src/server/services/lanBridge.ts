@@ -80,6 +80,12 @@ export async function runLanCommand(
     if (r.ok) await completeCommand(ctx, commandId, 'success', r.data, null);
     else await completeCommand(ctx, commandId, 'error', r.data, `Device answered HTTP ${r.status}`);
   } catch (e) {
-    await completeCommand(ctx, commandId, 'error', null, `Cannot reach the device on the LAN: ${(e as Error).message}`);
+    await completeCommand(
+      ctx,
+      commandId,
+      'error',
+      null,
+      `Cannot reach the device on the LAN: ${(e as Error).message}`,
+    );
   }
 }

@@ -35,7 +35,13 @@ async function shot(name, path, { width = 1360, height = 860, mobile = false, af
 await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
 const res = await page.evaluate(
   async (email, password) =>
-    (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) })).status,
+    (
+      await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+    ).status,
   process.env.KH_EMAIL,
   process.env.KH_PASSWORD,
 );
@@ -45,7 +51,10 @@ const devices = await page.evaluate(async () => (await fetch('/api/devices')).js
 const first = devices[0]?.id;
 
 const clickTab = (label) => async () => {
-  await page.evaluate((l) => [...document.querySelectorAll('.tabs button')].find((b) => b.textContent === l)?.click(), label);
+  await page.evaluate(
+    (l) => [...document.querySelectorAll('.tabs button')].find((b) => b.textContent === l)?.click(),
+    label,
+  );
   await new Promise((r) => setTimeout(r, 1200));
 };
 
@@ -58,7 +67,8 @@ if (first) {
   await shot('device-config', `/devices/${first}`, { after: clickTab('Configuration') });
   await shot('device-mobile', `/devices/${first}`, { width: 390, height: 844, mobile: true });
 }
-for (const p of ['groups', 'profiles', 'apks', 'schedules', 'alerts', 'activity', 'users', 'settings']) await shot(p, `/${p}`);
+for (const p of ['groups', 'profiles', 'apks', 'schedules', 'alerts', 'activity', 'users', 'settings'])
+  await shot(p, `/${p}`);
 
 await browser.close();
 if (errors.length) {

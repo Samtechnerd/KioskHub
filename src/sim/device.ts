@@ -22,11 +22,47 @@ export interface Profile {
 }
 
 export const PROFILES: Profile[] = [
-  { manufacturer: 'Samsung', model: 'SM-X200', android: '14', deviceOwner: true, hasBattery: true, url: 'https://example.com/lobby' },
-  { manufacturer: 'Lenovo', model: 'TB-X606F', android: '11', deviceOwner: true, hasBattery: true, url: 'https://example.com/menu' },
-  { manufacturer: 'Amazon', model: 'KFTRWI', android: '11', deviceOwner: false, hasBattery: true, url: 'https://example.com/checkin' },
-  { manufacturer: 'Xiaomi', model: 'Redmi Pad SE', android: '13', deviceOwner: true, hasBattery: true, flaky: true, url: 'https://example.com/hall' },
-  { manufacturer: 'Rockchip', model: 'RK3568 Box', android: '12', deviceOwner: true, hasBattery: false, url: 'https://example.com/signage' },
+  {
+    manufacturer: 'Samsung',
+    model: 'SM-X200',
+    android: '14',
+    deviceOwner: true,
+    hasBattery: true,
+    url: 'https://example.com/lobby',
+  },
+  {
+    manufacturer: 'Lenovo',
+    model: 'TB-X606F',
+    android: '11',
+    deviceOwner: true,
+    hasBattery: true,
+    url: 'https://example.com/menu',
+  },
+  {
+    manufacturer: 'Amazon',
+    model: 'KFTRWI',
+    android: '11',
+    deviceOwner: false,
+    hasBattery: true,
+    url: 'https://example.com/checkin',
+  },
+  {
+    manufacturer: 'Xiaomi',
+    model: 'Redmi Pad SE',
+    android: '13',
+    deviceOwner: true,
+    hasBattery: true,
+    flaky: true,
+    url: 'https://example.com/hall',
+  },
+  {
+    manufacturer: 'Rockchip',
+    model: 'RK3568 Box',
+    android: '12',
+    deviceOwner: true,
+    hasBattery: false,
+    url: 'https://example.com/signage',
+  },
 ];
 
 export interface SimOptions {
@@ -51,7 +87,8 @@ type Json = Record<string, any>;
 const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
 function merge(base: Json, over: Json): Json {
   const out: Json = { ...base };
-  for (const k of Object.keys(over)) out[k] = isObj(base[k]) && isObj(over[k]) ? merge(base[k], over[k]) : over[k];
+  for (const k of Object.keys(over))
+    out[k] = isObj(base[k]) && isObj(over[k]) ? merge(base[k], over[k]) : over[k];
   return out;
 }
 
@@ -83,8 +120,18 @@ export class SimDevice {
     this.p = PROFILES[o.index % PROFILES.length];
     this.stateFile = path.join(o.stateDir, `sim-device-${o.index}.json`);
     this.config = {
-      general: { displayMode: 'webview', url: this.p.url, autoReload: true, urlRotation: { enabled: false, list: [], interval: 30 } },
-      display: { brightnessManagement: true, defaultBrightness: 0.7, screenOrientation: 'auto', statusBar: { enabled: false } },
+      general: {
+        displayMode: 'webview',
+        url: this.p.url,
+        autoReload: true,
+        urlRotation: { enabled: false, list: [], interval: 30 },
+      },
+      display: {
+        brightnessManagement: true,
+        defaultBrightness: 0.7,
+        screenOrientation: 'auto',
+        statusBar: { enabled: false },
+      },
       security: { kioskEnabled: true, allowPowerButton: true, returnMode: 'tap_anywhere', returnTapCount: 5 },
       advanced: {
         restApi: { enabled: true, port: o.lanPort, allowControl: true },
@@ -131,7 +178,12 @@ export class SimDevice {
     await fs.mkdir(this.o.stateDir, { recursive: true });
     await fs.writeFile(
       this.stateFile,
-      JSON.stringify({ ...this.creds, config: this.config, configVersion: this.configVersion, restKey: this.restKey }),
+      JSON.stringify({
+        ...this.creds,
+        config: this.config,
+        configVersion: this.configVersion,
+        restKey: this.restKey,
+      }),
     );
   }
 
@@ -209,7 +261,11 @@ export class SimDevice {
     s.wifi = Math.max(-90, Math.min(-35, s.wifi + Math.round((Math.random() - 0.5) * 6)));
     if (Math.random() < 0.05) s.storageMb = Math.max(200, s.storageMb - Math.floor(Math.random() * 50));
     // The flaky one drops off for ~3 minutes roughly every 25 minutes.
-    if (this.p.flaky && Date.now() > this.offlineUntil && Math.random() < this.o.heartbeatMs / (25 * 60_000)) {
+    if (
+      this.p.flaky &&
+      Date.now() > this.offlineUntil &&
+      Math.random() < this.o.heartbeatMs / (25 * 60_000)
+    ) {
       this.offlineUntil = Date.now() + 3 * 60_000;
       this.o.log(`${this.label} dropping off the network for 3 minutes`);
     }
@@ -261,7 +317,12 @@ export class SimDevice {
         config: this.config,
         config_version: this.configVersion,
         config_updated_at: new Date().toISOString(),
-        sensitive_config: { pin: null, mqttPassword: '', restApiKey: this.restKey, httpBasicAuthPassword: '' },
+        sensitive_config: {
+          pin: null,
+          mqttPassword: '',
+          restApiKey: this.restKey,
+          httpBasicAuthPassword: '',
+        },
       }),
     });
     if (res.status === 401 || res.status === 403) {
@@ -297,11 +358,15 @@ export class SimDevice {
 
   // ── Commands ─────────────────────────────────────────────────────────────────
   private async poll() {
-    const u = await fetch(this.url(`/api/v1/devices/${this.creds!.deviceId}/updates/`), { headers: this.headers(false) });
+    const u = await fetch(this.url(`/api/v1/devices/${this.creds!.deviceId}/updates/`), {
+      headers: this.headers(false),
+    });
     if (u.ok) {
       for (const up of (await u.json()) as Json[]) await this.install(up);
     }
-    const c = await fetch(this.url(`/api/v1/devices/${this.creds!.deviceId}/commands/`), { headers: this.headers(false) });
+    const c = await fetch(this.url(`/api/v1/devices/${this.creds!.deviceId}/commands/`), {
+      headers: this.headers(false),
+    });
     if (!c.ok) return;
     const { commands } = (await c.json()) as { commands: Json[] };
     for (const cmd of commands) {
@@ -314,7 +379,11 @@ export class SimDevice {
     await fetch(this.url(`/api/v1/commands/${id}/result/`), {
       method: 'POST',
       headers: this.headers(),
-      body: JSON.stringify({ status: o.ok ? 'success' : 'error', result: o.result ?? null, error_message: o.ok ? '' : o.error }),
+      body: JSON.stringify({
+        status: o.ok ? 'success' : 'error',
+        result: o.result ?? null,
+        error_message: o.ok ? '' : o.error,
+      }),
     });
   }
 
@@ -385,7 +454,12 @@ export class SimDevice {
         this.installed.push(`${up.package_name}@${up.version_name}`);
         outcome = {
           ok: true,
-          result: { installed_package: up.package_name ?? '', version: up.version_name ?? '', install_status: 'success', bytes },
+          result: {
+            installed_package: up.package_name ?? '',
+            version: up.version_name ?? '',
+            install_status: 'success',
+            bytes,
+          },
         };
       }
     }
@@ -406,12 +480,28 @@ export class SimDevice {
     fillRect(png.data, W, 0, 0, W, 56, sc(accent));
     drawText(png.data, W, url.replace(/^https?:\/\//, '').slice(0, 32), 16, 18, 3, sc([255, 255, 255]));
     for (let i = 0; i < 3; i++) {
-      fillRect(png.data, W, 16 + i * 208, 80, 192, 150, sc([accent[0] / 2 + 110, accent[1] / 2 + 110, accent[2] / 2 + 110] as RGB));
+      fillRect(
+        png.data,
+        W,
+        16 + i * 208,
+        80,
+        192,
+        150,
+        sc([accent[0] / 2 + 110, accent[1] / 2 + 110, accent[2] / 2 + 110] as RGB),
+      );
     }
     const t = new Date();
     const clock = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}`;
     drawText(png.data, W, clock, 16, 250, 6, sc([40, 44, 52]));
-    drawText(png.data, W, `${this.p.manufacturer} ${this.p.model}`.slice(0, 40), 16, 310, 2, sc([90, 96, 110]));
+    drawText(
+      png.data,
+      W,
+      `${this.p.manufacturer} ${this.p.model}`.slice(0, 40),
+      16,
+      310,
+      2,
+      sc([90, 96, 110]),
+    );
     if (this.s.lastToast) {
       fillRect(png.data, W, 16, 340, W - 32, 40, sc([40, 44, 52]));
       drawText(png.data, W, this.s.lastToast.slice(0, 48), 28, 352, 2, sc([255, 255, 255]));
@@ -421,7 +511,11 @@ export class SimDevice {
 
   private async uploadScreenshot(): Promise<{ ok: boolean; result?: unknown; error?: string }> {
     const form = new FormData();
-    form.append('image', new Blob([new Uint8Array(this.renderScreenshot())], { type: 'image/png' }), 'screenshot.png');
+    form.append(
+      'image',
+      new Blob([new Uint8Array(this.renderScreenshot())], { type: 'image/png' }),
+      'screenshot.png',
+    );
     form.append('captured_at', new Date().toISOString());
     const res = await fetch(this.url(`/api/v1/devices/${this.creds!.deviceId}/screenshot/`), {
       method: 'POST',
@@ -439,7 +533,8 @@ export class SimDevice {
         res.writeHead(code, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(body));
       };
-      if (req.headers['x-api-key'] !== this.restKey) return send(401, { success: false, error: 'Unauthorized' });
+      if (req.headers['x-api-key'] !== this.restKey)
+        return send(401, { success: false, error: 'Unauthorized' });
       let body = '';
       req.on('data', (c) => (body += c));
       req.on('end', () => {
@@ -450,9 +545,13 @@ export class SimDevice {
           this.o.log(`${this.label} volume set to ${this.s.volume} over the LAN API`);
           return send(200, { success: true, data: { executed: true, value: this.s.volume } });
         }
-        if (req.url === '/api/volume') return send(200, { success: true, data: { level: this.s.volume, maxLevel: 100 } });
+        if (req.url === '/api/volume')
+          return send(200, { success: true, data: { level: this.s.volume, maxLevel: 100 } });
         if (req.url === '/api/status') {
-          return send(200, { success: true, data: { volume: this.s.volume, screenOn: this.s.screenOn, ...this.telemetry() } });
+          return send(200, {
+            success: true,
+            data: { volume: this.s.volume, screenOn: this.s.screenOn, ...this.telemetry() },
+          });
         }
         send(404, { success: false, error: 'Not found' });
       });

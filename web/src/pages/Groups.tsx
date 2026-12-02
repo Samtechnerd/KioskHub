@@ -10,7 +10,9 @@ import { EnrollDialog } from './Devices';
 export function GroupsPage() {
   const { isAdmin } = useAuth();
   const { toast, confirm } = useUi();
-  const groups = useApi<Group[]>('/api/groups', { live: (e) => e.type === 'device' || e.type === 'device_removed' });
+  const groups = useApi<Group[]>('/api/groups', {
+    live: (e) => e.type === 'device' || e.type === 'device_removed',
+  });
   const devices = useApi<Device[]>('/api/devices', { live: (e) => e.type === 'device' });
   const [edit, setEdit] = useState<Partial<Group> | null>(null);
   const [cmd, setCmd] = useState<Group | null>(null);
@@ -18,7 +20,13 @@ export function GroupsPage() {
   const [open, setOpen] = useState<number | null>(null);
 
   const del = async (g: Group) => {
-    if (!(await confirm('Delete group', `Delete "${g.name}"? Its ${g.device_count} device(s) stay enrolled, without a group.`, { danger: true, confirm: 'Delete' })))
+    if (
+      !(await confirm(
+        'Delete group',
+        `Delete "${g.name}"? Its ${g.device_count} device(s) stay enrolled, without a group.`,
+        { danger: true, confirm: 'Delete' },
+      ))
+    )
       return;
     try {
       await api.del(`/api/groups/${g.id}`);
@@ -30,9 +38,15 @@ export function GroupsPage() {
 
   return (
     <>
-      <PageHead title="Groups" sub="Organise devices, give them a shared profile, and act on all of them at once.">
+      <PageHead
+        title="Groups"
+        sub="Organise devices, give them a shared profile, and act on all of them at once."
+      >
         {isAdmin && (
-          <button className="btn primary" onClick={() => setEdit({ name: '', description: '', profile_id: null })}>
+          <button
+            className="btn primary"
+            onClick={() => setEdit({ name: '', description: '', profile_id: null })}
+          >
             <Icon name="plus" /> New group
           </button>
         )}
@@ -42,7 +56,9 @@ export function GroupsPage() {
         <Loading />
       ) : groups.data.length === 0 ? (
         <div className="card">
-          <Empty title="No groups yet">Groups let you push one profile and one command to many tablets.</Empty>
+          <Empty title="No groups yet">
+            Groups let you push one profile and one command to many tablets.
+          </Empty>
         </div>
       ) : (
         <div className="stack">
@@ -82,7 +98,10 @@ export function GroupsPage() {
                 {open === g.id && (
                   <div className="table-wrap">
                     {members.length === 0 ? (
-                      <div className="empty small">No device in this group. Move devices here from the device list (select, then "Move to group").</div>
+                      <div className="empty small">
+                        No device in this group. Move devices here from the device list (select, then "Move to
+                        group").
+                      </div>
                     ) : (
                       <table>
                         <tbody>
@@ -103,7 +122,10 @@ export function GroupsPage() {
                                     className="btn sm ghost"
                                     onClick={() =>
                                       void api
-                                        .post(`/api/groups/${g.id}/members`, { device_ids: [d.id], remove: true })
+                                        .post(`/api/groups/${g.id}/members`, {
+                                          device_ids: [d.id],
+                                          remove: true,
+                                        })
                                         .then(() => (groups.reload(), devices.reload()))
                                     }
                                   >
@@ -123,10 +145,19 @@ export function GroupsPage() {
           })}
         </div>
       )}
-      {edit && <GroupEditor g={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), groups.reload())} />}
+      {edit && (
+        <GroupEditor
+          g={edit}
+          onClose={() => setEdit(null)}
+          onSaved={() => (setEdit(null), groups.reload())}
+        />
+      )}
       {cmd && (
         <Modal title={`Command for group "${cmd.name}"`} onClose={() => setCmd(null)} wide>
-          <CommandPanel target={{ group_id: cmd.id, label: `all ${cmd.device_count} devices of "${cmd.name}"` }} onSent={() => setCmd(null)} />
+          <CommandPanel
+            target={{ group_id: cmd.id, label: `all ${cmd.device_count} devices of "${cmd.name}"` }}
+            onSent={() => setCmd(null)}
+          />
         </Modal>
       )}
       {enroll !== null && <EnrollDialog groupId={enroll} onClose={() => setEnroll(null)} />}
@@ -134,7 +165,15 @@ export function GroupsPage() {
   );
 }
 
-function GroupEditor({ g, onClose, onSaved }: { g: Partial<Group>; onClose: () => void; onSaved: () => void }) {
+function GroupEditor({
+  g,
+  onClose,
+  onSaved,
+}: {
+  g: Partial<Group>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const profiles = useApi<Profile[]>('/api/profiles');
   const { toast } = useUi();
   const [name, setName] = useState(g.name ?? '');

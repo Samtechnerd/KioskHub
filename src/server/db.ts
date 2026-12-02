@@ -38,7 +38,7 @@ export async function migrate(db: Db, log: (msg: string) => void = () => {}): Pr
         log(`migration applied: ${f}`);
       } catch (e) {
         await client.query('ROLLBACK');
-        throw new Error(`migration ${f} failed: ${(e as Error).message}`);
+        throw new Error(`migration ${f} failed: ${(e as Error).message}`, { cause: e });
       }
     }
   } finally {

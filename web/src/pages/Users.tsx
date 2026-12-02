@@ -60,7 +60,13 @@ export function UsersPage() {
                         className="btn sm icon danger"
                         aria-label="Delete"
                         onClick={async () => {
-                          if (!(await confirm('Delete user', `Delete ${u.email}?`, { danger: true, confirm: 'Delete' }))) return;
+                          if (
+                            !(await confirm('Delete user', `Delete ${u.email}?`, {
+                              danger: true,
+                              confirm: 'Delete',
+                            }))
+                          )
+                            return;
                           await api.del(`/api/users/${u.id}`).catch((e) => toast(e.message, true));
                           users.reload();
                         }}
@@ -75,7 +81,9 @@ export function UsersPage() {
           </table>
         </div>
       )}
-      {edit && <UserEditor u={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), users.reload())} />}
+      {edit && (
+        <UserEditor u={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), users.reload())} />
+      )}
     </>
   );
 }
@@ -130,8 +138,18 @@ function UserEditor({ u, onClose, onSaved }: { u: Partial<User>; onClose: () => 
           </select>
         </label>
         <label className="field">
-          {u.id ? 'New password' : 'Password'} <span className="hint">{u.id ? 'leave empty to keep; setting one signs the user out' : 'at least 8 characters'}</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required={!u.id} minLength={8} autoComplete="new-password" />
+          {u.id ? 'New password' : 'Password'}{' '}
+          <span className="hint">
+            {u.id ? 'leave empty to keep; setting one signs the user out' : 'at least 8 characters'}
+          </span>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required={!u.id}
+            minLength={8}
+            autoComplete="new-password"
+          />
         </label>
       </form>
     </Modal>

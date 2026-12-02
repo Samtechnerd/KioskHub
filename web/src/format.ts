@@ -65,4 +65,5 @@ export const pct = (v: number | null | undefined) => (v == null ? '—' : `${Mat
 export const brightnessPct = (v: number | null | undefined) =>
   v == null ? null : Math.round(v <= 1 ? v * 100 : v);
 
-export const shortUrl = (u: string | null | undefined) => (u ? u.replace(/^https?:\/\//, '').replace(/\/$/, '') : '—');
+export const shortUrl = (u: string | null | undefined) =>
+  u ? u.replace(/^https?:\/\//, '').replace(/\/$/, '') : '—';

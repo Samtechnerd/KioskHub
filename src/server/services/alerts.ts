@@ -76,9 +76,10 @@ export function checkCondition(
 }
 
 async function rulesFor(ctx: Ctx, kinds: AlertKind[]): Promise<Rule[]> {
-  const { rows } = await ctx.db.query<Rule>('SELECT * FROM alert_rules WHERE enabled AND kind = ANY($1::text[])', [
-    kinds,
-  ]);
+  const { rows } = await ctx.db.query<Rule>(
+    'SELECT * FROM alert_rules WHERE enabled AND kind = ANY($1::text[])',
+    [kinds],
+  );
   return rows;
 }
 
@@ -91,9 +92,8 @@ export async function evaluateAlerts(ctx: Ctx): Promise<void> {
       'SELECT id, name, group_id, last_seen_at, enrolled_at, telemetry FROM devices WHERE NOT force_unenroll',
     )
   ).rows;
-  const firing = (
-    await ctx.db.query(`SELECT id, rule_id, device_id FROM alerts WHERE state = 'firing'`)
-  ).rows;
+  const firing = (await ctx.db.query(`SELECT id, rule_id, device_id FROM alerts WHERE state = 'firing'`))
+    .rows;
   const open = new Map(firing.map((a) => [`${a.rule_id}:${a.device_id}`, a.id as number]));
 
   let changed = false;
@@ -117,7 +117,9 @@ export async function evaluateAlerts(ctx: Ctx): Promise<void> {
         });
         changed = true;
       } else if (c.clear && open.has(key)) {
-        await ctx.db.query(`UPDATE alerts SET state = 'resolved', resolved_at = now() WHERE id = $1`, [open.get(key)]);
+        await ctx.db.query(`UPDATE alerts SET state = 'resolved', resolved_at = now() WHERE id = $1`, [
+          open.get(key),
+        ]);
         await logActivity(ctx, 'alert', `Resolved: ${rule.name} on ${d.name}`, { deviceId: d.id });
         await notifyChannels(ctx, rule.channel_ids, {
           title: `Resolved: ${rule.name}: ${d.name}`,
@@ -133,7 +135,8 @@ export async function evaluateAlerts(ctx: Ctx): Promise<void> {
   // Rules deleted or disabled: close their alerts silently.
   const ruleIds = new Set(rules.map((r) => r.id));
   for (const a of firing) {
-    const r = (await ctx.db.query('SELECT enabled, kind FROM alert_rules WHERE id = $1', [a.rule_id])).rows[0];
+    const r = (await ctx.db.query('SELECT enabled, kind FROM alert_rules WHERE id = $1', [a.rule_id]))
+      .rows[0];
     if (!r || (!r.enabled && !ruleIds.has(a.rule_id))) {
       await ctx.db.query(`UPDATE alerts SET state = 'resolved', resolved_at = now() WHERE id = $1`, [a.id]);
       changed = true;
@@ -143,7 +146,12 @@ export async function evaluateAlerts(ctx: Ctx): Promise<void> {
 }
 
 /** One-shot alerts (restart, command failure): recorded as resolved events and notified. */
-export async function instantAlert(ctx: Ctx, kind: 'rebooted' | 'command_failed', deviceId: string, message: string) {
+export async function instantAlert(
+  ctx: Ctx,
+  kind: 'rebooted' | 'command_failed',
+  deviceId: string,
+  message: string,
+) {
   const rules = await rulesFor(ctx, [kind]);
   if (rules.length === 0) return;
   const d = (await ctx.db.query('SELECT id, name, group_id FROM devices WHERE id = $1', [deviceId])).rows[0];

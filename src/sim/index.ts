@@ -32,7 +32,9 @@ function lanAddress(): string {
 
 const lanHost = env('SIM_LAN_HOST', lanAddress());
 const log = (m: string) => console.log(`${new Date().toISOString()} ${m}`);
-log(`simulator: ${count} device(s) -> ${serverUrl}, heartbeat ${heartbeatMs / 1000}s, LAN API on ${lanHost}:${basePort}+`);
+log(
+  `simulator: ${count} device(s) -> ${serverUrl}, heartbeat ${heartbeatMs / 1000}s, LAN API on ${lanHost}:${basePort}+`,
+);
 
 const devices = Array.from(
   { length: count },

@@ -7,7 +7,8 @@ import { Empty, ErrorBox, Icon, Loading, Modal, useUi } from '../components/ui';
 
 type Json = Record<string, any>;
 
-const getPath = (o: Json, p: string) => p.split('.').reduce<any>((c, k) => (c && typeof c === 'object' ? c[k] : undefined), o);
+const getPath = (o: Json, p: string) =>
+  p.split('.').reduce<any>((c, k) => (c && typeof c === 'object' ? c[k] : undefined), o);
 function setPath(o: Json, p: string, v: unknown): Json {
   const copy = structuredClone(o);
   const keys = p.split('.');
@@ -66,7 +67,13 @@ const FIELDS: Field[] = [
   },
   { path: 'display.statusBar.enabled', label: 'Show status bar', kind: 'bool', def: false },
   { path: 'security.kioskEnabled', label: 'Kiosk lock (lock task)', kind: 'bool', def: true },
-  { path: 'advanced.restApi.enabled', label: 'Local REST API', kind: 'bool', def: true, hint: 'needed for the LAN bridge (volume)' },
+  {
+    path: 'advanced.restApi.enabled',
+    label: 'Local REST API',
+    kind: 'bool',
+    def: true,
+    hint: 'needed for the LAN bridge (volume)',
+  },
   { path: 'advanced.restApi.port', label: 'REST API port', kind: 'number', def: 8080 },
 ];
 
@@ -77,14 +84,23 @@ export function ProfilesPage() {
   const [edit, setEdit] = useState<Partial<Profile> | null>(null);
 
   const del = async (p: Profile) => {
-    if (!(await confirm('Delete profile', `Delete "${p.name}"? Devices keep their current settings.`, { danger: true, confirm: 'Delete' }))) return;
+    if (
+      !(await confirm('Delete profile', `Delete "${p.name}"? Devices keep their current settings.`, {
+        danger: true,
+        confirm: 'Delete',
+      }))
+    )
+      return;
     await api.del(`/api/profiles/${p.id}`).catch((e) => toast(e.message, true));
     profiles.reload();
   };
 
   return (
     <>
-      <PageHead title="Configuration profiles" sub="A set of app settings, pushed to every device or group it is assigned to.">
+      <PageHead
+        title="Configuration profiles"
+        sub="A set of app settings, pushed to every device or group it is assigned to."
+      >
         {isAdmin && (
           <button className="btn primary" onClick={() => setEdit({ name: '', description: '', config: {} })}>
             <Icon name="plus" /> New profile
@@ -97,7 +113,8 @@ export function ProfilesPage() {
       ) : profiles.data.length === 0 ? (
         <div className="card">
           <Empty title="No profiles yet">
-            Create one here, or start from a configured tablet: open it, then Configuration → "Create profile from this device".
+            Create one here, or start from a configured tablet: open it, then Configuration → "Create profile
+            from this device".
           </Empty>
         </div>
       ) : (
@@ -135,7 +152,14 @@ export function ProfilesPage() {
           ))}
         </div>
       )}
-      {edit && <ProfileEditor p={edit} readOnly={!isAdmin} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), profiles.reload())} />}
+      {edit && (
+        <ProfileEditor
+          p={edit}
+          readOnly={!isAdmin}
+          onClose={() => setEdit(null)}
+          onSaved={() => (setEdit(null), profiles.reload())}
+        />
+      )}
     </>
   );
 }
@@ -155,7 +179,17 @@ function summary(c: Json): string {
   return parts.join(', ') || Object.keys(c).join(', ');
 }
 
-function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>; readOnly: boolean; onClose: () => void; onSaved: () => void }) {
+function ProfileEditor({
+  p,
+  readOnly,
+  onClose,
+  onSaved,
+}: {
+  p: Partial<Profile>;
+  readOnly: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { toast } = useUi();
   const [name, setName] = useState(p.name ?? '');
   const [description, setDescription] = useState(p.description ?? '');
@@ -236,7 +270,11 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
                         checked={managed}
                         disabled={readOnly}
                         aria-label={`Manage ${f.label}`}
-                        onChange={(e) => update(e.target.checked ? setPath(config, f.path, f.def) : unsetPath(config, f.path))}
+                        onChange={(e) =>
+                          update(
+                            e.target.checked ? setPath(config, f.path, f.def) : unsetPath(config, f.path),
+                          )
+                        }
                       />
                     </td>
                     <td>
@@ -245,7 +283,14 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
                       <div className="faint small mono">{f.path}</div>
                     </td>
                     <td style={{ width: '45%' }}>
-                      {managed && <FieldInput f={f} v={v} disabled={readOnly} onChange={(nv) => update(setPath(config, f.path, nv))} />}
+                      {managed && (
+                        <FieldInput
+                          f={f}
+                          v={v}
+                          disabled={readOnly}
+                          onChange={(nv) => update(setPath(config, f.path, nv))}
+                        />
+                      )}
                     </td>
                   </tr>
                 );
@@ -254,7 +299,9 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
                 <td />
                 <td>
                   <b>Settings PIN</b>
-                  <div className="faint small">4–6 digits, stored encrypted, never shown again. Empty = keep as is.</div>
+                  <div className="faint small">
+                    4–6 digits, stored encrypted, never shown again. Empty = keep as is.
+                  </div>
                 </td>
                 <td>
                   <input
@@ -269,7 +316,11 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
                   />
                   {p.has_pin && !readOnly && (
                     <label className="check small" style={{ marginTop: 6 }}>
-                      <input type="checkbox" checked={pin === ''} onChange={(e) => setPin(e.target.checked ? '' : undefined)} />
+                      <input
+                        type="checkbox"
+                        checked={pin === ''}
+                        onChange={(e) => setPin(e.target.checked ? '' : undefined)}
+                      />
                       Stop managing the PIN
                     </label>
                   )}
@@ -281,7 +332,8 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
         <label className="field">
           All settings (JSON, in the app's config format)
           <span className="hint">
-            Sections: general, display, security, advanced. Tip: create a profile from a configured device to see every key.
+            Sections: general, display, security, advanced. Tip: create a profile from a configured device to
+            see every key.
           </span>
           <textarea
             className="code"
@@ -292,7 +344,8 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
               setJson(e.target.value);
               try {
                 const parsed = JSON.parse(e.target.value || '{}');
-                if (typeof parsed !== 'object' || Array.isArray(parsed) || parsed === null) throw new Error('must be an object');
+                if (typeof parsed !== 'object' || Array.isArray(parsed) || parsed === null)
+                  throw new Error('must be an object');
                 setConfig(parsed);
                 setJsonErr(null);
               } catch (err: any) {
@@ -307,7 +360,17 @@ function ProfileEditor({ p, readOnly, onClose, onSaved }: { p: Partial<Profile>;
   );
 }
 
-function FieldInput({ f, v, onChange, disabled }: { f: Field; v: any; onChange: (v: unknown) => void; disabled: boolean }) {
+function FieldInput({
+  f,
+  v,
+  onChange,
+  disabled,
+}: {
+  f: Field;
+  v: any;
+  onChange: (v: unknown) => void;
+  disabled: boolean;
+}) {
   switch (f.kind) {
     case 'bool':
       return (
@@ -319,7 +382,15 @@ function FieldInput({ f, v, onChange, disabled }: { f: Field; v: any; onChange: 
     case 'percent':
       return (
         <div className="row">
-          <input type="range" min={0} max={100} value={Math.round(Number(v) * 100)} onChange={(e) => onChange(Number(e.target.value) / 100)} style={{ flex: 1 }} disabled={disabled} />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(Number(v) * 100)}
+            onChange={(e) => onChange(Number(e.target.value) / 100)}
+            style={{ flex: 1 }}
+            disabled={disabled}
+          />
           <b style={{ width: 40 }}>{Math.round(Number(v) * 100)}%</b>
         </div>
       );
@@ -334,7 +405,14 @@ function FieldInput({ f, v, onChange, disabled }: { f: Field; v: any; onChange: 
         </select>
       );
     case 'number':
-      return <input type="number" value={Number(v)} onChange={(e) => onChange(Number(e.target.value))} disabled={disabled} />;
+      return (
+        <input
+          type="number"
+          value={Number(v)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          disabled={disabled}
+        />
+      );
     default:
       return <input value={String(v ?? '')} onChange={(e) => onChange(e.target.value)} disabled={disabled} />;
   }

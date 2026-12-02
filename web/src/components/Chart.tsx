@@ -62,7 +62,10 @@ export function LineChart({
     const x = (t: number) => pad.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - pad.l - pad.r);
     const y = (v: number) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
     // Median sampling interval, to detect gaps.
-    const gaps = points.slice(1).map((p, i) => p.t - points[i].t).sort((a, b) => a - b);
+    const gaps = points
+      .slice(1)
+      .map((p, i) => p.t - points[i].t)
+      .sort((a, b) => a - b);
     const step = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 60000;
     const segments: { t: number; v: number }[][] = [];
     let cur: { t: number; v: number }[] = [];
@@ -79,11 +82,14 @@ export function LineChart({
     const ticks = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * i) / 3);
     const xticks = [0, 0.5, 1].map((f) => t0 + (t1 - t0) * f);
     return { x, y, segments, ticks, xticks, t0, t1 };
-  }, [points, yMin, yMax, H, W]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [points, yMin, yMax, H, W]);
 
   const span = geo ? geo.t1 - geo.t0 : 0;
   const tlabel = (t: number) =>
-    new Date(t).toLocaleString(undefined, span > 36 * 3600_000 ? { month: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' });
+    new Date(t).toLocaleString(
+      undefined,
+      span > 36 * 3600_000 ? { month: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' },
+    );
 
   const onMove = (e: React.PointerEvent) => {
     if (!geo || !ref.current) return;
@@ -169,7 +175,9 @@ export function LineChart({
                 </text>
               ))}
               {geo.segments.map((seg, i) => {
-                const d = seg.map((p, j) => `${j ? 'L' : 'M'}${geo.x(p.t).toFixed(1)},${geo.y(p.v).toFixed(1)}`).join('');
+                const d = seg
+                  .map((p, j) => `${j ? 'L' : 'M'}${geo.x(p.t).toFixed(1)},${geo.y(p.v).toFixed(1)}`)
+                  .join('');
                 const base = H - pad.b;
                 const area =
                   seg.length > 1

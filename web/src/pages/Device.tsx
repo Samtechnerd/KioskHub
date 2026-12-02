@@ -4,7 +4,16 @@ import { api, type Command, type DeviceDetail, type Group, type Profile } from '
 import { PageHead, useAuth } from '../App';
 import { ago, brightnessPct, dateTime, duration, mb, shortUrl } from '../format';
 import { useApi, useLive, useTick } from '../hooks';
-import { Battery, CommandStatus, ErrorBox, Icon, Loading, OnlineBadge, SignalBars, useUi } from '../components/ui';
+import {
+  Battery,
+  CommandStatus,
+  ErrorBox,
+  Icon,
+  Loading,
+  OnlineBadge,
+  SignalBars,
+  useUi,
+} from '../components/ui';
 import { CommandPanel } from '../components/CommandPanel';
 import { LineChart, type Point } from '../components/Chart';
 import { COMMAND_BY_TYPE } from '../../../src/shared/commands';
@@ -17,11 +26,16 @@ export function DevicePage() {
   const { isAdmin } = useAuth();
   const [tab, setTab] = useState<Tab>('overview');
   const dev = useApi<DeviceDetail>(`/api/devices/${id}`, {
-    live: (e) => (e.type === 'device' || e.type === 'screenshot' || e.type === 'command') && (e.id === id || e.deviceId === id),
+    live: (e) =>
+      (e.type === 'device' || e.type === 'screenshot' || e.type === 'command') &&
+      (e.id === id || e.deviceId === id),
     pollMs: 30000,
   });
   const nav = useNavigate();
-  useLive((e) => e.type === 'device_removed' && e.id === id, () => nav('/'));
+  useLive(
+    (e) => e.type === 'device_removed' && e.id === id,
+    () => nav('/'),
+  );
 
   if (dev.error && !dev.data) return <ErrorBox error={dev.error} />;
   if (!dev.data) return <Loading />;
@@ -49,7 +63,8 @@ export function DevicePage() {
           <span className="row" style={{ gap: 8 }}>
             <OnlineBadge online={d.online} removing={d.force_unenroll} />
             <span>
-              {[t.system?.manufacturer, t.system?.model].filter(Boolean).join(' ')} · seen {ago(d.last_seen_at)}
+              {[t.system?.manufacturer, t.system?.model].filter(Boolean).join(' ')} · seen{' '}
+              {ago(d.last_seen_at)}
             </span>
             {d.group_name && <span className="badge">{d.group_name}</span>}
             {!d.config_in_sync && <span className="badge accent">Config update pending</span>}
@@ -61,7 +76,13 @@ export function DevicePage() {
 
       <div className="tabs" role="tablist">
         {tabs.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            className={tab === k ? 'active' : ''}
+            onClick={() => setTab(k)}
+          >
             {l}
           </button>
         ))}
@@ -117,11 +138,20 @@ function Overview({ d, isAdmin, goShots }: { d: DeviceDetail; isAdmin: boolean; 
           </div>
           <div className="card-body">
             {d.screenshot_id ? (
-              <button onClick={goShots} style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', width: '100%' }}>
-                <img className="shot-main" src={`/api/screenshots/${d.screenshot_id}`} alt="Latest screenshot" />
+              <button
+                onClick={goShots}
+                style={{ border: 0, padding: 0, background: 'none', cursor: 'pointer', width: '100%' }}
+              >
+                <img
+                  className="shot-main"
+                  src={`/api/screenshots/${d.screenshot_id}`}
+                  alt="Latest screenshot"
+                />
               </button>
             ) : (
-              <div className="empty small">No screenshot yet{isAdmin ? ' — use the Screenshot button.' : '.'}</div>
+              <div className="empty small">
+                No screenshot yet{isAdmin ? ' — use the Screenshot button.' : '.'}
+              </div>
             )}
           </div>
         </div>
@@ -146,17 +176,25 @@ function Overview({ d, isAdmin, goShots }: { d: DeviceDetail; isAdmin: boolean; 
           <dl className="kv">
             <dt>Status</dt>
             <dd>
-              <OnlineBadge online={d.online} /> <span className="muted small">last heartbeat {dateTime(d.last_seen_at)}</span>
+              <OnlineBadge online={d.online} />{' '}
+              <span className="muted small">last heartbeat {dateTime(d.last_seen_at)}</span>
             </dd>
             <dt>Battery</dt>
-            <dd>{t.battery ? <Battery level={t.battery.level} charging={t.battery.charging} /> : 'No battery (mains powered)'}</dd>
+            <dd>
+              {t.battery ? (
+                <Battery level={t.battery.level} charging={t.battery.charging} />
+              ) : (
+                'No battery (mains powered)'
+              )}
+            </dd>
             <dt>Network</dt>
             <dd>
               {n.ethernet_connected ? (
                 'Ethernet'
               ) : n.wifi_ssid || n.wifi_signal_dbm != null ? (
                 <span className="row" style={{ gap: 6 }}>
-                  <SignalBars dbm={n.wifi_signal_dbm} /> {n.wifi_ssid ?? 'Wi-Fi'} {n.wifi_signal_dbm != null && <span className="muted">{n.wifi_signal_dbm} dBm</span>}
+                  <SignalBars dbm={n.wifi_signal_dbm} /> {n.wifi_ssid ?? 'Wi-Fi'}{' '}
+                  {n.wifi_signal_dbm != null && <span className="muted">{n.wifi_signal_dbm} dBm</span>}
                 </span>
               ) : n.cellular_connected ? (
                 `Mobile${n.cellular_carrier ? ` (${n.cellular_carrier})` : ''}`
@@ -184,7 +222,9 @@ function Overview({ d, isAdmin, goShots }: { d: DeviceDetail; isAdmin: boolean; 
             <dt>Kiosk lock</dt>
             <dd>{t.app?.kiosk_mode ? 'On' : t.app ? 'Off' : '—'}</dd>
             <dt>Device Owner</dt>
-            <dd>{t.app?.device_owner ? 'Yes' : t.app ? 'No (reboot, screen off and APK installs need it)' : '—'}</dd>
+            <dd>
+              {t.app?.device_owner ? 'Yes' : t.app ? 'No (reboot, screen off and APK installs need it)' : '—'}
+            </dd>
             <dt>Free storage</dt>
             <dd>{mb(t.system?.free_storage_mb)}</dd>
             <dt>Free memory</dt>
@@ -221,7 +261,21 @@ function Overview({ d, isAdmin, goShots }: { d: DeviceDetail; isAdmin: boolean; 
   );
 }
 
-const COMMAND_QUICK_EXCLUDE = ['execute_js', 'launch_app', 'add_wifi_network', 'install_apk', 'set_pin', 'push_config', 'play_sound', 'audio_stop', 'screensaver_on', 'screensaver_off', 'clear_cache', 'kiosk_unlock', 'kiosk_lock'];
+const COMMAND_QUICK_EXCLUDE = [
+  'execute_js',
+  'launch_app',
+  'add_wifi_network',
+  'install_apk',
+  'set_pin',
+  'push_config',
+  'play_sound',
+  'audio_stop',
+  'screensaver_on',
+  'screensaver_off',
+  'clear_cache',
+  'kiosk_unlock',
+  'kiosk_lock',
+];
 
 function CommandLog({ deviceId }: { deviceId: string }) {
   const cmds = useApi<Command[]>(`/api/commands?device_id=${deviceId}&limit=100`, {
@@ -263,7 +317,13 @@ function CommandLog({ deviceId }: { deviceId: string }) {
               <td className="small muted">{c.created_by ?? c.source}</td>
               <td className="small nowrap">{ago(c.created_at)}</td>
               <td className="small" style={{ maxWidth: 280 }}>
-                {c.error_message ? <span style={{ color: 'var(--critical-text)' }}>{c.error_message}</span> : c.completed_at ? `after ${Math.max(0, Math.round((new Date(c.completed_at).getTime() - new Date(c.created_at).getTime()) / 1000))} s` : ''}
+                {c.error_message ? (
+                  <span style={{ color: 'var(--critical-text)' }}>{c.error_message}</span>
+                ) : c.completed_at ? (
+                  `after ${Math.max(0, Math.round((new Date(c.completed_at).getTime() - new Date(c.created_at).getTime()) / 1000))} s`
+                ) : (
+                  ''
+                )}
               </td>
               <td>
                 {isAdmin && c.status === 'pending' && (
@@ -294,7 +354,11 @@ function Commands({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean }) {
       {isAdmin && (
         <div className="card card-body">
           <CommandPanel target={{ device_ids: [d.id], label: d.name }} />
-          {!d.online && <div className="warn-box small" style={{ marginTop: 12 }}>This device is offline: commands wait until it comes back (they expire after an hour).</div>}
+          {!d.online && (
+            <div className="warn-box small" style={{ marginTop: 12 }}>
+              This device is offline: commands wait until it comes back (they expire after an hour).
+            </div>
+          )}
         </div>
       )}
       <div className="card">
@@ -327,14 +391,20 @@ function History({ id }: { id: string }) {
     // Anchor the time axis on the selected window so gaps at either end are visible.
     const head: Point = { t: now - hours * 3600_000, v: null };
     const tail: Point = { t: now, v: null };
-    const pick = (f: (s: Sample) => number | null): Point[] => [head, ...rows.map((s) => ({ t: new Date(s.ts).getTime(), v: f(s) })), tail];
+    const pick = (f: (s: Sample) => number | null): Point[] => [
+      head,
+      ...rows.map((s) => ({ t: new Date(s.ts).getTime(), v: f(s) })),
+      tail,
+    ];
     return {
       battery: pick((s) => s.battery),
       wifi: pick((s) => s.wifi_dbm),
       storage: pick((s) => s.free_storage_mb),
       memory: pick((s) => s.free_memory_mb),
       uptime: pick((s) => (s.uptime_s == null ? null : s.uptime_s / 3600)),
-      brightness: pick((s) => (s.brightness == null ? null : s.brightness <= 1 ? s.brightness * 100 : s.brightness)),
+      brightness: pick((s) =>
+        s.brightness == null ? null : s.brightness <= 1 ? s.brightness * 100 : s.brightness,
+      ),
     };
   }, [h.data, hours]);
 
@@ -349,17 +419,30 @@ function History({ id }: { id: string }) {
           [24 * 7, '7 days'],
           [24 * 30, '30 days'],
         ].map(([v, l]) => (
-          <button key={v} className={`btn sm ${hours === v ? 'primary' : ''}`} onClick={() => setHours(v as number)}>
+          <button
+            key={v}
+            className={`btn sm ${hours === v ? 'primary' : ''}`}
+            onClick={() => setHours(v as number)}
+          >
             {l}
           </button>
         ))}
-        <span className="muted small">One sample per minute while online; gaps mean the device was offline.</span>
+        <span className="muted small">
+          One sample per minute while online; gaps mean the device was offline.
+        </span>
       </div>
       <ErrorBox error={h.error} />
       <div className="grid two">
         {hasBattery && <LineChart title="Battery" points={series.battery} unit="%" yMin={0} yMax={100} />}
-        <LineChart title="Uptime" points={series.uptime} fmt={(v) => (v >= 48 ? `${(v / 24).toFixed(1)} d` : `${v.toFixed(1)} h`)} yMin={0} />
-        {hasWifi && <LineChart title="Wi-Fi signal" points={series.wifi} fmt={(v) => `${Math.round(v)} dBm`} />}
+        <LineChart
+          title="Uptime"
+          points={series.uptime}
+          fmt={(v) => (v >= 48 ? `${(v / 24).toFixed(1)} d` : `${v.toFixed(1)} h`)}
+          yMin={0}
+        />
+        {hasWifi && (
+          <LineChart title="Wi-Fi signal" points={series.wifi} fmt={(v) => `${Math.round(v)} dBm`} />
+        )}
         <LineChart title="Free storage" points={series.storage} fmt={(v) => mb(v)} />
         <LineChart title="Free memory" points={series.memory} fmt={(v) => mb(v)} />
         <LineChart title="Brightness" points={series.brightness} unit="%" yMin={0} yMax={100} />
@@ -369,9 +452,12 @@ function History({ id }: { id: string }) {
 }
 
 function Screenshots({ id, isAdmin }: { id: string; isAdmin: boolean }) {
-  const shots = useApi<{ id: number; captured_at: string; size: number }[]>(`/api/devices/${id}/screenshots`, {
-    live: (e) => e.type === 'screenshot' && e.deviceId === id,
-  });
+  const shots = useApi<{ id: number; captured_at: string; size: number }[]>(
+    `/api/devices/${id}/screenshots`,
+    {
+      live: (e) => e.type === 'screenshot' && e.deviceId === id,
+    },
+  );
   const [sel, setSel] = useState<number | null>(null);
   useEffect(() => {
     if (shots.data?.length) setSel(shots.data[0].id);
@@ -381,7 +467,9 @@ function Screenshots({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   return (
     <div className="card card-body">
       <div className="row" style={{ marginBottom: 12 }}>
-        <span className="muted">{shots.data.length ? `Captured ${dateTime(cur?.captured_at)}` : 'No screenshot yet.'}</span>
+        <span className="muted">
+          {shots.data.length ? `Captured ${dateTime(cur?.captured_at)}` : 'No screenshot yet.'}
+        </span>
         <div style={{ flex: 1 }} />
         {isAdmin && <ScreenshotButton deviceId={id} />}
         {cur && (
@@ -394,7 +482,12 @@ function Screenshots({ id, isAdmin }: { id: string; isAdmin: boolean }) {
       {shots.data.length > 1 && (
         <div className="shot-strip">
           {shots.data.map((s) => (
-            <button key={s.id} className={s.id === sel ? 'active' : ''} onClick={() => setSel(s.id)} title={dateTime(s.captured_at)}>
+            <button
+              key={s.id}
+              className={s.id === sel ? 'active' : ''}
+              onClick={() => setSel(s.id)}
+              title={dateTime(s.captured_at)}
+            >
               <img src={`/api/screenshots/${s.id}`} alt="" loading="lazy" />
             </button>
           ))}
@@ -456,13 +549,17 @@ function Config({ d, isAdmin, reload }: { d: DeviceDetail; isAdmin: boolean; rel
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>Assignment</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            The configuration pushed to the device is: group profile → device profile → device overrides. Only the settings they
-            contain change on the tablet; everything else keeps its value.
+            The configuration pushed to the device is: group profile → device profile → device overrides. Only
+            the settings they contain change on the tablet; everything else keeps its value.
           </p>
           <div className="form-grid">
             <label className="field">
               Group
-              <select disabled={!isAdmin} value={d.group_id ?? ''} onChange={(e) => void assign({ group_id: e.target.value ? Number(e.target.value) : null })}>
+              <select
+                disabled={!isAdmin}
+                value={d.group_id ?? ''}
+                onChange={(e) => void assign({ group_id: e.target.value ? Number(e.target.value) : null })}
+              >
                 <option value="">No group</option>
                 {(groups.data ?? []).map((g) => (
                   <option key={g.id} value={g.id}>
@@ -473,7 +570,11 @@ function Config({ d, isAdmin, reload }: { d: DeviceDetail; isAdmin: boolean; rel
             </label>
             <label className="field">
               Device profile
-              <select disabled={!isAdmin} value={d.profile_id ?? ''} onChange={(e) => void assign({ profile_id: e.target.value ? Number(e.target.value) : null })}>
+              <select
+                disabled={!isAdmin}
+                value={d.profile_id ?? ''}
+                onChange={(e) => void assign({ profile_id: e.target.value ? Number(e.target.value) : null })}
+              >
                 <option value="">None</option>
                 {(profiles.data ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
@@ -488,13 +589,22 @@ function Config({ d, isAdmin, reload }: { d: DeviceDetail; isAdmin: boolean; rel
               {d.config_in_sync ? 'In sync' : 'Update pending'}
             </span>
             <span className="muted">
-              device config v{d.reported_config_version}, wanted v{Math.max(d.desired_version, d.reported_config_version)}
+              device config v{d.reported_config_version}, wanted v
+              {Math.max(d.desired_version, d.reported_config_version)}
               {d.config_updated_at && ` · last changed ${ago(d.config_updated_at)}`}
             </span>
           </div>
           {isAdmin && (
             <div className="row">
-              <button className="btn sm" onClick={() => void api.post('/api/commands', { type: 'push_config', device_ids: [d.id] }).then(() => toast('Push queued'), (e) => toast(e.message, true))}>
+              <button
+                className="btn sm"
+                onClick={() =>
+                  void api.post('/api/commands', { type: 'push_config', device_ids: [d.id] }).then(
+                    () => toast('Push queued'),
+                    (e) => toast(e.message, true),
+                  )
+                }
+              >
                 Push again
               </button>
               <button className="btn sm" onClick={() => void makeProfile()} disabled={!d.reported_config}>
@@ -506,10 +616,17 @@ function Config({ d, isAdmin, reload }: { d: DeviceDetail; isAdmin: boolean; rel
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>Device overrides</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Settings for this device only, in the app's config format (e.g. <code>{'{"general": {"url": "https://…"}}'}</code>). Change URL,
-            brightness and lock commands write here.
+            Settings for this device only, in the app's config format (e.g.{' '}
+            <code>{'{"general": {"url": "https://…"}}'}</code>). Change URL, brightness and lock commands
+            write here.
           </p>
-          <textarea className="code" value={overrides} onChange={(e) => setOverrides(e.target.value)} readOnly={!isAdmin} spellCheck={false} />
+          <textarea
+            className="code"
+            value={overrides}
+            onChange={(e) => setOverrides(e.target.value)}
+            readOnly={!isAdmin}
+            spellCheck={false}
+          />
           <ErrorBox error={err} />
           {isAdmin && (
             <div className="row">
@@ -524,19 +641,32 @@ function Config({ d, isAdmin, reload }: { d: DeviceDetail; isAdmin: boolean; rel
         <div className="card-head">
           <h2>{view === 'effective' ? 'What KioskHub pushes' : 'What the device reports'}</h2>
           <div className="spacer" />
-          <button className={`btn sm ${view === 'effective' ? 'primary' : ''}`} onClick={() => setView('effective')}>
+          <button
+            className={`btn sm ${view === 'effective' ? 'primary' : ''}`}
+            onClick={() => setView('effective')}
+          >
             Pushed
           </button>
-          <button className={`btn sm ${view === 'reported' ? 'primary' : ''}`} onClick={() => setView('reported')}>
+          <button
+            className={`btn sm ${view === 'reported' ? 'primary' : ''}`}
+            onClick={() => setView('reported')}
+          >
             Reported
           </button>
         </div>
         <div className="card-body">
-          {view === 'effective' && d.pushes_pin && <div className="info-box small" style={{ marginBottom: 8 }}>A PIN is also pushed (not shown).</div>}
+          {view === 'effective' && d.pushes_pin && (
+            <div className="info-box small" style={{ marginBottom: 8 }}>
+              A PIN is also pushed (not shown).
+            </div>
+          )}
           <pre style={{ maxHeight: 640 }}>
-            {JSON.stringify(view === 'effective' ? d.effective_overlay : d.reported_config, null, 2) ?? 'Nothing reported yet'}
+            {JSON.stringify(view === 'effective' ? d.effective_overlay : d.reported_config, null, 2) ??
+              'Nothing reported yet'}
           </pre>
-          <div className="faint small" style={{ marginTop: 8 }}>Secrets (MQTT password, REST key) are not part of this view.</div>
+          <div className="faint small" style={{ marginTop: 8 }}>
+            Secrets (MQTT password, REST key) are not part of this view.
+          </div>
         </div>
       </div>
     </div>
@@ -612,7 +742,11 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
         </label>
         <label className="field">
           Notes
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Location, contact, anything useful" />
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Location, contact, anything useful"
+          />
         </label>
         <div>
           <button className="btn primary sm" onClick={() => void save({ name, notes })}>
@@ -621,7 +755,11 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
         </div>
         <hr style={{ margin: '4px 0' }} />
         <label className="check">
-          <input type="checkbox" checked={d.thumb_auto} onChange={(e) => void save({ thumb_auto: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={d.thumb_auto}
+            onChange={(e) => void save({ thumb_auto: e.target.checked })}
+          />
           Refresh the thumbnail automatically (a screenshot every ~10 minutes while online)
         </label>
       </div>
@@ -629,19 +767,34 @@ function Settings({ d, reload }: { d: DeviceDetail; reload: () => void }) {
         <div className="card card-body stack">
           <h2 style={{ margin: 0 }}>LAN bridge</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Volume has no cloud command in the app. KioskHub sets it through the tablet's local REST API when it is enabled on the
-            tablet and reachable from this server ({d.ip_address ?? 'IP unknown'}). The REST key is taken from the tablet's own report
+            Volume has no cloud command in the app. KioskHub sets it through the tablet's local REST API when
+            it is enabled on the tablet and reachable from this server ({d.ip_address ?? 'IP unknown'}). The
+            REST key is taken from the tablet's own report
             {d.has_rest_key ? ' (received).' : ' (none received yet).'}
           </p>
           <label className="check">
-            <input type="checkbox" checked={d.lan_bridge} onChange={(e) => void save({ lan_bridge: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={d.lan_bridge}
+              onChange={(e) => void save({ lan_bridge: e.target.checked })}
+            />
             Allow KioskHub to call this tablet's local REST API
           </label>
           <div className="row">
-            <button className="btn sm" onClick={() => void api.get(`/api/devices/${d.id}/lan/status`).then(setLan, (e) => toast(e.message, true))}>
+            <button
+              className="btn sm"
+              onClick={() =>
+                void api.get(`/api/devices/${d.id}/lan/status`).then(setLan, (e) => toast(e.message, true))
+              }
+            >
               Test connection
             </button>
-            {lan && (lan.reachable ? <span className="badge good">Reachable</span> : <span className="badge critical">{lan.error ?? `HTTP ${lan.status}`}</span>)}
+            {lan &&
+              (lan.reachable ? (
+                <span className="badge good">Reachable</span>
+              ) : (
+                <span className="badge critical">{lan.error ?? `HTTP ${lan.status}`}</span>
+              ))}
           </div>
         </div>
         <div className="card card-body stack">

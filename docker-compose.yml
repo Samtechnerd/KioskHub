@@ -16,7 +16,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${KIOSKHUB_PORT:-8095}:8080"
+      - '${KIOSKHUB_PORT:-8095}:8080'
     environment:
       DATABASE_URL: postgres://kioskhub:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/kioskhub
       APP_SECRET: ${APP_SECRET:?set APP_SECRET (a long random string)}
@@ -44,7 +44,7 @@ services:
     volumes:
       - kioskhub-data:/data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/health"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/health']
       interval: 30s
       timeout: 5s
       start_period: 30s
@@ -60,7 +60,7 @@ services:
     volumes:
       - kioskhub-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kioskhub -d kioskhub"]
+      test: ['CMD-SHELL', 'pg_isready -U kioskhub -d kioskhub']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -68,15 +68,15 @@ services:
   # Optional MQTT broker for Home Assistant (skip it if you already run one: set MQTT_URL instead).
   mosquitto:
     image: eclipse-mosquitto:2
-    profiles: ["mqtt"]
+    profiles: ['mqtt']
     restart: unless-stopped
     ports:
-      - "${MQTT_HOST_PORT:-1884}:1883"
-    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+      - '${MQTT_HOST_PORT:-1884}:1883'
+    command: ['mosquitto', '-c', '/mosquitto-no-auth.conf']
     volumes:
       - kioskhub-mosquitto:/mosquitto/data
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null || exit 1"]
+      test: ['CMD-SHELL', "mosquitto_sub -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -84,12 +84,14 @@ services:
   # Fake tablets that speak the FreeKiosk cloud protocol, for demos and development.
   simulator:
     image: ${KIOSKHUB_IMAGE:-ghcr.io/OWNER/kioskhub:latest}
-    profiles: ["sim"]
+    profiles: ['sim']
     restart: unless-stopped
     depends_on:
       app:
         condition: service_healthy
-    command: ["node", "dist/sim/index.js"]
+    command: ['node', 'dist/sim/index.js']
+    healthcheck:
+      disable: true
     environment:
       SIM_SERVER_URL: http://app:8080
       SIM_ENROLL_TOKEN: ${BOOTSTRAP_ENROLL_TOKEN:?set BOOTSTRAP_ENROLL_TOKEN to run the simulator}

@@ -54,7 +54,12 @@ export class MqttBridge {
   }
 
   status() {
-    return { enabled: true, connected: this.connected, url: redactUrl(this.ctx.cfg.mqtt.url ?? ''), error: this.lastError };
+    return {
+      enabled: true,
+      connected: this.connected,
+      url: redactUrl(this.ctx.cfg.mqtt.url ?? ''),
+      error: this.lastError,
+    };
   }
 
   start() {
@@ -72,7 +77,11 @@ export class MqttBridge {
       this.lastError = null;
       this.ctx.log.info('MQTT connected');
       this.client!.publish(`${this.base}/status`, 'online', { retain: true, qos: 1 });
-      this.client!.subscribe([`${this.base}/devices/+/cmd/+`, `${this.base}/devices/+/command`, `${this.ctx.cfg.mqtt.discoveryPrefix}/status`]);
+      this.client!.subscribe([
+        `${this.base}/devices/+/cmd/+`,
+        `${this.base}/devices/+/command`,
+        `${this.ctx.cfg.mqtt.discoveryPrefix}/status`,
+      ]);
       void this.publishAll();
     });
     this.client.on('close', () => (this.connected = false));
@@ -145,16 +154,32 @@ export class MqttBridge {
       config: { name, state_topic: stateTopic, value_template: `{{ value_json.${object} }}`, ...extra },
     });
     const list: Entity[] = [
-      s('battery', 'Battery', { device_class: 'battery', unit_of_measurement: '%', state_class: 'measurement' }),
+      s('battery', 'Battery', {
+        device_class: 'battery',
+        unit_of_measurement: '%',
+        state_class: 'measurement',
+      }),
       s('wifi_signal', 'Wi-Fi signal', {
         device_class: 'signal_strength',
         unit_of_measurement: 'dBm',
         state_class: 'measurement',
         entity_category: 'diagnostic',
       }),
-      s('free_storage', 'Free storage', { device_class: 'data_size', unit_of_measurement: 'MB', entity_category: 'diagnostic' }),
-      s('free_memory', 'Free memory', { device_class: 'data_size', unit_of_measurement: 'MB', entity_category: 'diagnostic' }),
-      s('uptime', 'Uptime', { device_class: 'duration', unit_of_measurement: 's', entity_category: 'diagnostic' }),
+      s('free_storage', 'Free storage', {
+        device_class: 'data_size',
+        unit_of_measurement: 'MB',
+        entity_category: 'diagnostic',
+      }),
+      s('free_memory', 'Free memory', {
+        device_class: 'data_size',
+        unit_of_measurement: 'MB',
+        entity_category: 'diagnostic',
+      }),
+      s('uptime', 'Uptime', {
+        device_class: 'duration',
+        unit_of_measurement: 's',
+        entity_category: 'diagnostic',
+      }),
       s('last_seen', 'Last seen', { device_class: 'timestamp', entity_category: 'diagnostic' }),
       s('current_url', 'Current URL', { icon: 'mdi:web' }),
       s('ip_address', 'IP address', { entity_category: 'diagnostic', icon: 'mdi:ip-network' }),
@@ -311,20 +336,31 @@ export class MqttBridge {
   private publishState(d: DeviceRow) {
     if (!this.client || !this.connected) return;
     this.lastOnline.set(d.id, d.online);
-    this.client.publish(this.topic(d.id, 'availability'), d.online ? 'online' : 'offline', { retain: true, qos: 1 });
-    this.client.publish(this.topic(d.id, 'state'), JSON.stringify(MqttBridge.statePayload(d)), { retain: true, qos: 1 });
+    this.client.publish(this.topic(d.id, 'availability'), d.online ? 'online' : 'offline', {
+      retain: true,
+      qos: 1,
+    });
+    this.client.publish(this.topic(d.id, 'state'), JSON.stringify(MqttBridge.statePayload(d)), {
+      retain: true,
+      qos: 1,
+    });
   }
 
   private async removeDevice(id: string) {
     this.lastOnline.delete(id);
     if (!this.client || !this.connected) return;
     const stub: DeviceRow = { id, name: id, telemetry: {}, info: {}, last_seen_at: null, online: false };
-    for (const e of this.entities(stub)) this.client.publish(this.discoveryTopic(id, e), '', { retain: true, qos: 1 });
-    for (const s of ['state', 'availability']) this.client.publish(this.topic(id, s), '', { retain: true, qos: 1 });
+    for (const e of this.entities(stub))
+      this.client.publish(this.discoveryTopic(id, e), '', { retain: true, qos: 1 });
+    for (const s of ['state', 'availability'])
+      this.client.publish(this.topic(id, s), '', { retain: true, qos: 1 });
   }
 
   /** Map an incoming MQTT message to a command. Exported for tests. */
-  static parseCommand(suffix: string, payload: string): { type: string; params: Record<string, unknown> } | null {
+  static parseCommand(
+    suffix: string,
+    payload: string,
+  ): { type: string; params: Record<string, unknown> } | null {
     const p = payload.trim();
     const on = /^(on|1|true)$/i.test(p);
     switch (suffix) {

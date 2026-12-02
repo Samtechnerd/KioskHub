@@ -15,4 +15,4 @@ services:
   db:
     # Reachable from the host for `npm run dev` and `npm test` (loopback only).
     ports:
-      - "127.0.0.1:${DB_HOST_PORT:-55432}:5432"
+      - '127.0.0.1:${DB_HOST_PORT:-55432}:5432'

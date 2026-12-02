@@ -55,10 +55,14 @@ export class Scheduler {
     try {
       let ids: string[] = [];
       if (s.target_type === 'all') {
-        ids = (await this.ctx.db.query('SELECT id FROM devices WHERE NOT force_unenroll')).rows.map((r) => r.id);
+        ids = (await this.ctx.db.query('SELECT id FROM devices WHERE NOT force_unenroll')).rows.map(
+          (r) => r.id,
+        );
       } else if (s.target_type === 'group') {
         ids = (
-          await this.ctx.db.query('SELECT id FROM devices WHERE group_id = $1 AND NOT force_unenroll', [Number(s.target_id)])
+          await this.ctx.db.query('SELECT id FROM devices WHERE group_id = $1 AND NOT force_unenroll', [
+            Number(s.target_id),
+          ])
         ).rows.map((r) => r.id);
       } else if (s.target_id) {
         ids = [s.target_id];
@@ -74,7 +78,10 @@ export class Scheduler {
     } catch (e) {
       result = `error: ${(e as Error).message}`;
     }
-    await this.ctx.db.query('UPDATE schedules SET last_run_at = now(), last_result = $2 WHERE id = $1', [id, result]);
+    await this.ctx.db.query('UPDATE schedules SET last_run_at = now(), last_result = $2 WHERE id = $1', [
+      id,
+      result,
+    ]);
     return result;
   }
 

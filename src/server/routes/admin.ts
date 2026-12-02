@@ -46,7 +46,9 @@ export async function adminRoutes(app: FastifyInstance, ctx: Ctx, mqtt: MqttBrid
   });
 
   const lastAdminGuard = async (id: number) => {
-    const n = (await ctx.db.query(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND id <> $1`, [id])).rows[0].n;
+    const n = (
+      await ctx.db.query(`SELECT count(*)::int AS n FROM users WHERE role = 'admin' AND id <> $1`, [id])
+    ).rows[0].n;
     if (n === 0) throw new HttpError(409, 'There must be at least one admin');
   };
 
@@ -54,10 +56,18 @@ export async function adminRoutes(app: FastifyInstance, ctx: Ctx, mqtt: MqttBrid
     const { id } = IdParam.parse(req.params);
     const b = UserBody.parse(req.body);
     if (b.role !== 'admin') await lastAdminGuard(id);
-    const r = await ctx.db.query('UPDATE users SET email=$2, name=$3, role=$4 WHERE id = $1', [id, b.email, b.name, b.role]);
+    const r = await ctx.db.query('UPDATE users SET email=$2, name=$3, role=$4 WHERE id = $1', [
+      id,
+      b.email,
+      b.name,
+      b.role,
+    ]);
     if (!r.rowCount) throw new HttpError(404, 'User not found');
     if (b.password) {
-      await ctx.db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [id, await hashPassword(b.password)]);
+      await ctx.db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [
+        id,
+        await hashPassword(b.password),
+      ]);
       await ctx.db.query('DELETE FROM sessions WHERE user_id = $1', [id]);
     }
     return { ok: true };
@@ -83,17 +93,18 @@ export async function adminRoutes(app: FastifyInstance, ctx: Ctx, mqtt: MqttBrid
   app.post('/api/tokens', async (req) => {
     if (req.auth?.via !== 'session') throw new HttpError(403, 'Create tokens from the dashboard');
     const b = z
-      .object({ name: z.string().trim().min(1).max(100), role: z.enum(['admin', 'viewer']).default('viewer') })
+      .object({
+        name: z.string().trim().min(1).max(100),
+        role: z.enum(['admin', 'viewer']).default('viewer'),
+      })
       .parse(req.body);
-    if (b.role === 'admin' && req.auth.role !== 'admin') throw new HttpError(403, 'Viewers can only create viewer tokens');
+    if (b.role === 'admin' && req.auth.role !== 'admin')
+      throw new HttpError(403, 'Viewers can only create viewer tokens');
     const token = `khp_${randomToken(32)}`;
-    await ctx.db.query('INSERT INTO api_tokens(user_id, name, token_hash, prefix, role) VALUES ($1,$2,$3,$4,$5)', [
-      req.auth.userId,
-      b.name,
-      sha256(token),
-      token.slice(0, 10),
-      b.role,
-    ]);
+    await ctx.db.query(
+      'INSERT INTO api_tokens(user_id, name, token_hash, prefix, role) VALUES ($1,$2,$3,$4,$5)',
+      [req.auth.userId, b.name, sha256(token), token.slice(0, 10), b.role],
+    );
     return { token };
   });
 

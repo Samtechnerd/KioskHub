@@ -45,7 +45,10 @@ export function AlertsPage() {
   const [tab, setTab] = useState<'alerts' | 'rules' | 'channels'>('alerts');
   return (
     <>
-      <PageHead title="Alerts" sub="Get told when a device goes offline, runs low on battery, restarts or fails a command." />
+      <PageHead
+        title="Alerts"
+        sub="Get told when a device goes offline, runs low on battery, restarts or fails a command."
+      />
       <div className="tabs">
         {(
           [
@@ -84,7 +87,8 @@ function AlertList() {
                   </span>
                 ) : (
                   <span className="badge">
-                    <Icon name="check" size={12} /> {a.resolved_at && a.resolved_at !== a.started_at ? 'Resolved' : 'Event'}
+                    <Icon name="check" size={12} />{' '}
+                    {a.resolved_at && a.resolved_at !== a.started_at ? 'Resolved' : 'Event'}
                   </span>
                 )}
               </td>
@@ -95,7 +99,13 @@ function AlertList() {
               <td>{a.device_id ? <Link to={`/devices/${a.device_id}`}>{a.device_name}</Link> : '—'}</td>
               <td className="small nowrap" title={dateTime(a.started_at)}>
                 {ago(a.started_at)}
-                {a.state === 'firing' ? '' : a.resolved_at ? <div className="faint">ended {ago(a.resolved_at)}</div> : ''}
+                {a.state === 'firing' ? (
+                  ''
+                ) : a.resolved_at ? (
+                  <div className="faint">ended {ago(a.resolved_at)}</div>
+                ) : (
+                  ''
+                )}
               </td>
             </tr>
           ))}
@@ -115,7 +125,11 @@ function AlertList() {
         <div className="card-head">
           <h2>History</h2>
         </div>
-        {past.length ? table(past) : <div className="empty small">No alert yet. Create a rule to start monitoring.</div>}
+        {past.length ? (
+          table(past)
+        ) : (
+          <div className="empty small">No alert yet. Create a rule to start monitoring.</div>
+        )}
       </div>
     </div>
   );
@@ -134,7 +148,10 @@ function Rules() {
     <div className="stack">
       {isAdmin && (
         <div>
-          <button className="btn primary" onClick={() => setEdit({ kind: 'offline', threshold: 5, enabled: true, channel_ids: [] })}>
+          <button
+            className="btn primary"
+            onClick={() => setEdit({ kind: 'offline', threshold: 5, enabled: true, channel_ids: [] })}
+          >
             <Icon name="plus" /> New rule
           </button>
         </div>
@@ -162,14 +179,24 @@ function Rules() {
                   <tr key={r.id} style={{ opacity: r.enabled ? 1 : 0.55 }}>
                     <td>
                       <b>{r.name}</b>
-                      {!r.enabled && <span className="badge" style={{ marginLeft: 6 }}>Off</span>}
+                      {!r.enabled && (
+                        <span className="badge" style={{ marginLeft: 6 }}>
+                          Off
+                        </span>
+                      )}
                     </td>
                     <td>
                       {k?.label}
                       {k?.threshold && r.threshold !== null && ` (${r.threshold} ${k.threshold})`}
                     </td>
                     <td>{r.group_name ?? 'All devices'}</td>
-                    <td className="small">{r.channel_ids.length ? r.channel_ids.map(chName).join(', ') : <span className="faint">dashboard only</span>}</td>
+                    <td className="small">
+                      {r.channel_ids.length ? (
+                        r.channel_ids.map(chName).join(', ')
+                      ) : (
+                        <span className="faint">dashboard only</span>
+                      )}
+                    </td>
                     <td className="right nowrap">
                       {isAdmin && (
                         <>
@@ -180,7 +207,12 @@ function Rules() {
                             className="btn sm icon danger"
                             aria-label="Delete"
                             onClick={async () => {
-                              if (await confirm('Delete rule', `Delete "${r.name}"?`, { danger: true, confirm: 'Delete' })) {
+                              if (
+                                await confirm('Delete rule', `Delete "${r.name}"?`, {
+                                  danger: true,
+                                  confirm: 'Delete',
+                                })
+                              ) {
                                 await api.del(`/api/alert-rules/${r.id}`);
                                 rules.reload();
                               }
@@ -211,12 +243,26 @@ function Rules() {
   );
 }
 
-function RuleEditor({ r, kinds, channels, onClose, onSaved }: { r: Partial<Rule>; kinds: Kind[]; channels: Channel[]; onClose: () => void; onSaved: () => void }) {
+function RuleEditor({
+  r,
+  kinds,
+  channels,
+  onClose,
+  onSaved,
+}: {
+  r: Partial<Rule>;
+  kinds: Kind[];
+  channels: Channel[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const groups = useApi<Group[]>('/api/groups');
   const [kind, setKind] = useState(r.kind ?? 'offline');
   const k = kinds.find((x) => x.kind === kind);
   const [name, setName] = useState(r.name ?? k?.label ?? '');
-  const [threshold, setThreshold] = useState<string>(r.threshold != null ? String(r.threshold) : String(k?.def ?? ''));
+  const [threshold, setThreshold] = useState<string>(
+    r.threshold != null ? String(r.threshold) : String(k?.def ?? ''),
+  );
   const [groupId, setGroupId] = useState(r.group_id ? String(r.group_id) : '');
   const [chs, setChs] = useState<number[]>(r.channel_ids ?? []);
   const [enabled, setEnabled] = useState(r.enabled ?? true);
@@ -279,7 +325,13 @@ function RuleEditor({ r, kinds, channels, onClose, onSaved }: { r: Partial<Rule>
         {k?.threshold && (
           <label className="field">
             Threshold ({k.threshold})
-            <input type="number" min={0} value={threshold} onChange={(e) => setThreshold(e.target.value)} required />
+            <input
+              type="number"
+              min={0}
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+              required
+            />
           </label>
         )}
         <label className="field">
@@ -300,11 +352,17 @@ function RuleEditor({ r, kinds, channels, onClose, onSaved }: { r: Partial<Rule>
         <div className="field">
           Notify
           {channels.length === 0 ? (
-            <span className="faint small">No channel yet: add one in "Notification channels". Alerts still show in the dashboard.</span>
+            <span className="faint small">
+              No channel yet: add one in "Notification channels". Alerts still show in the dashboard.
+            </span>
           ) : (
             channels.map((c) => (
               <label key={c.id} className="check">
-                <input type="checkbox" checked={chs.includes(c.id)} onChange={(e) => setChs(e.target.checked ? [...chs, c.id] : chs.filter((x) => x !== c.id))} />
+                <input
+                  type="checkbox"
+                  checked={chs.includes(c.id)}
+                  onChange={(e) => setChs(e.target.checked ? [...chs, c.id] : chs.filter((x) => x !== c.id))}
+                />
                 {c.name} <span className="faint">({c.type})</span>
               </label>
             ))
@@ -331,17 +389,26 @@ function Channels() {
   };
   return (
     <div className="stack">
-      {!ch.data.smtp_configured && <div className="info-box small">Email needs SMTP_HOST (and usually SMTP_USER / SMTP_PASSWORD) in the server environment.</div>}
+      {!ch.data.smtp_configured && (
+        <div className="info-box small">
+          Email needs SMTP_HOST (and usually SMTP_USER / SMTP_PASSWORD) in the server environment.
+        </div>
+      )}
       {isAdmin && (
         <div>
-          <button className="btn primary" onClick={() => setEdit({ type: 'ntfy', enabled: true, config: {} })}>
+          <button
+            className="btn primary"
+            onClick={() => setEdit({ type: 'ntfy', enabled: true, config: {} })}
+          >
             <Icon name="plus" /> New channel
           </button>
         </div>
       )}
       {ch.data.channels.length === 0 ? (
         <div className="card">
-          <Empty title="No channel">Email (SMTP), a webhook (JSON POST, optional HMAC signature), or ntfy push notifications.</Empty>
+          <Empty title="No channel">
+            Email (SMTP), a webhook (JSON POST, optional HMAC signature), or ntfy push notifications.
+          </Empty>
         </div>
       ) : (
         <div className="card table-wrap">
@@ -371,7 +438,12 @@ function Channels() {
                           className="btn sm icon danger"
                           aria-label="Delete"
                           onClick={async () => {
-                            if (await confirm('Delete channel', `Delete "${c.name}"?`, { danger: true, confirm: 'Delete' })) {
+                            if (
+                              await confirm('Delete channel', `Delete "${c.name}"?`, {
+                                danger: true,
+                                confirm: 'Delete',
+                              })
+                            ) {
                               await api.del(`/api/alert-channels/${c.id}`);
                               ch.reload();
                             }
@@ -388,12 +460,22 @@ function Channels() {
           </table>
         </div>
       )}
-      {edit && <ChannelEditor c={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), ch.reload())} />}
+      {edit && (
+        <ChannelEditor c={edit} onClose={() => setEdit(null)} onSaved={() => (setEdit(null), ch.reload())} />
+      )}
     </div>
   );
 }
 
-function ChannelEditor({ c, onClose, onSaved }: { c: Partial<Channel>; onClose: () => void; onSaved: () => void }) {
+function ChannelEditor({
+  c,
+  onClose,
+  onSaved,
+}: {
+  c: Partial<Channel>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [name, setName] = useState(c.name ?? '');
   const [type, setType] = useState<Channel['type']>(c.type ?? 'ntfy');
   const [to, setTo] = useState(c.config?.to ?? '');
@@ -404,7 +486,10 @@ function ChannelEditor({ c, onClose, onSaved }: { c: Partial<Channel>; onClose: 
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const config: Record<string, string | undefined> = { to: type === 'email' ? to : undefined, url: type !== 'email' ? url : undefined };
+    const config: Record<string, string | undefined> = {
+      to: type === 'email' ? to : undefined,
+      url: type !== 'email' ? url : undefined,
+    };
     if (type === 'webhook') config.secret = secret;
     if (type === 'ntfy') config.token = secret;
     try {
@@ -445,7 +530,12 @@ function ChannelEditor({ c, onClose, onSaved }: { c: Partial<Channel>; onClose: 
           </label>
           <label className="field">
             Name
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="On-call phone" />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              placeholder="On-call phone"
+            />
           </label>
         </div>
         {type === 'email' ? (
@@ -456,7 +546,11 @@ function ChannelEditor({ c, onClose, onSaved }: { c: Partial<Channel>; onClose: 
         ) : (
           <label className="field">
             {type === 'ntfy' ? 'Topic URL' : 'URL'}
-            <span className="hint">{type === 'ntfy' ? 'e.g. https://ntfy.sh/my-kiosks-abc123 or your own ntfy server' : 'receives a JSON POST per alert'}</span>
+            <span className="hint">
+              {type === 'ntfy'
+                ? 'e.g. https://ntfy.sh/my-kiosks-abc123 or your own ntfy server'
+                : 'receives a JSON POST per alert'}
+            </span>
             <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} required />
           </label>
         )}
@@ -464,10 +558,17 @@ function ChannelEditor({ c, onClose, onSaved }: { c: Partial<Channel>; onClose: 
           <label className="field">
             {type === 'ntfy' ? 'Access token' : 'Signing secret'}
             <span className="hint">
-              {type === 'ntfy' ? 'optional, for protected topics' : 'optional; adds X-KioskHub-Signature: sha256=HMAC(body)'}
+              {type === 'ntfy'
+                ? 'optional, for protected topics'
+                : 'optional; adds X-KioskHub-Signature: sha256=HMAC(body)'}
               {hasSecret && ' — one is set; leave empty to keep it'}
             </span>
-            <input type="password" autoComplete="off" value={secret ?? ''} onChange={(e) => setSecret(e.target.value || undefined)} />
+            <input
+              type="password"
+              autoComplete="off"
+              value={secret ?? ''}
+              onChange={(e) => setSecret(e.target.value || undefined)}
+            />
           </label>
         )}
         <label className="check">

@@ -32,8 +32,10 @@ export function validateParams(def: CommandDef, raw: unknown): Json {
     if (p.kind === 'number' || p.kind === 'apk') {
       v = Number(v);
       if (!Number.isFinite(v)) throw new HttpError(400, `${p.label} must be a number`);
-      if (p.min !== undefined && (v as number) < p.min) throw new HttpError(400, `${p.label} must be >= ${p.min}`);
-      if (p.max !== undefined && (v as number) > p.max) throw new HttpError(400, `${p.label} must be <= ${p.max}`);
+      if (p.min !== undefined && (v as number) < p.min)
+        throw new HttpError(400, `${p.label} must be >= ${p.min}`);
+      if (p.max !== undefined && (v as number) > p.max)
+        throw new HttpError(400, `${p.label} must be <= ${p.max}`);
     } else {
       v = String(v);
       if ((v as string).length > 20000) throw new HttpError(400, `${p.label} is too long`);
@@ -102,7 +104,9 @@ export async function createCommands(
     if (def.channel === 'config') {
       const patch = overridePatch(type, params);
       if (patch) {
-        const { rows } = await client.query('SELECT id, overrides FROM devices WHERE id = ANY($1::uuid[])', [ids]);
+        const { rows } = await client.query('SELECT id, overrides FROM devices WHERE id = ANY($1::uuid[])', [
+          ids,
+        ]);
         for (const r of rows) {
           const ov = setPath(r.overrides ?? {}, patch[0], patch[1]);
           await client.query('UPDATE devices SET overrides = $2 WHERE id = $1', [r.id, ov]);
@@ -158,7 +162,11 @@ export async function createCommands(
     ctx,
     'command',
     `${def.label} sent to ${ids.length} device${ids.length > 1 ? 's' : ''}${who}`,
-    { deviceId: ids.length === 1 ? ids[0] : null, actor: opts.actor, data: { type, params: redact(def, params) } },
+    {
+      deviceId: ids.length === 1 ? ids[0] : null,
+      actor: opts.actor,
+      data: { type, params: redact(def, params) },
+    },
   );
 
   if (def.channel === 'lan') {

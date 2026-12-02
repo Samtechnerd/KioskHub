@@ -53,7 +53,16 @@ export async function automationRoutes(app: FastifyInstance, ctx: Ctx, scheduler
     const { rows } = await ctx.db.query(
       `INSERT INTO schedules(name, cron, timezone, target_type, target_id, action, params, enabled)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [b.name, b.cron, b.timezone, b.target_type, b.target_type === 'all' ? null : b.target_id, b.action, b.params, b.enabled],
+      [
+        b.name,
+        b.cron,
+        b.timezone,
+        b.target_type,
+        b.target_type === 'all' ? null : b.target_id,
+        b.action,
+        b.params,
+        b.enabled,
+      ],
     );
     await scheduler.reload();
     return { id: rows[0].id };
@@ -66,7 +75,17 @@ export async function automationRoutes(app: FastifyInstance, ctx: Ctx, scheduler
     const r = await ctx.db.query(
       `UPDATE schedules SET name=$2, cron=$3, timezone=$4, target_type=$5, target_id=$6, action=$7, params=$8, enabled=$9
         WHERE id = $1`,
-      [id, b.name, b.cron, b.timezone, b.target_type, b.target_type === 'all' ? null : b.target_id, b.action, b.params, b.enabled],
+      [
+        id,
+        b.name,
+        b.cron,
+        b.timezone,
+        b.target_type,
+        b.target_type === 'all' ? null : b.target_id,
+        b.action,
+        b.params,
+        b.enabled,
+      ],
     );
     if (!r.rowCount) throw new HttpError(404, 'Schedule not found');
     await scheduler.reload();
@@ -132,9 +151,11 @@ export async function automationRoutes(app: FastifyInstance, ctx: Ctx, scheduler
   const buildConfig = (b: z.infer<typeof ChannelBody>, prev: Record<string, any> = {}) => {
     const c = b.config;
     if (b.type === 'email' && !c.to) throw new HttpError(400, 'Enter a recipient');
-    if (b.type !== 'email' && !/^https?:\/\//.test(c.url ?? '')) throw new HttpError(400, 'Enter an http(s) URL');
+    if (b.type !== 'email' && !/^https?:\/\//.test(c.url ?? ''))
+      throw new HttpError(400, 'Enter an http(s) URL');
     const out: Record<string, any> = { to: c.to, url: c.url };
-    out.secret_enc = c.secret === undefined ? prev.secret_enc : c.secret ? ctx.box.encrypt(c.secret) : undefined;
+    out.secret_enc =
+      c.secret === undefined ? prev.secret_enc : c.secret ? ctx.box.encrypt(c.secret) : undefined;
     out.token_enc = c.token === undefined ? prev.token_enc : c.token ? ctx.box.encrypt(c.token) : undefined;
     return out;
   };

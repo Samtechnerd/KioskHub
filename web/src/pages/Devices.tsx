@@ -4,10 +4,21 @@ import { api, type Device, type Group, type Profile } from '../api';
 import { PageHead, useAuth } from '../App';
 import { ago, mb, shortUrl } from '../format';
 import { useApi, useTick } from '../hooks';
-import { Battery, Empty, ErrorBox, Icon, Loading, Modal, OnlineBadge, SignalBars, useUi } from '../components/ui';
+import {
+  Battery,
+  Empty,
+  ErrorBox,
+  Icon,
+  Loading,
+  Modal,
+  OnlineBadge,
+  SignalBars,
+  useUi,
+} from '../components/ui';
 import { CommandPanel } from '../components/CommandPanel';
 
-const live = (e: { type: string }) => ['device', 'device_removed', 'screenshot', 'command', 'alert'].includes(e.type);
+const live = (e: { type: string }) =>
+  ['device', 'device_removed', 'screenshot', 'command', 'alert'].includes(e.type);
 
 export function DevicesPage() {
   useTick(15000);
@@ -18,7 +29,9 @@ export function DevicesPage() {
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<string>('');
   const [status, setStatus] = useState<string>('');
-  const [view, setView] = useState<'grid' | 'table'>(() => (localStorage.getItem('kh.view') as any) || 'grid');
+  const [view, setView] = useState<'grid' | 'table'>(
+    () => (localStorage.getItem('kh.view') as any) || 'grid',
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [enroll, setEnroll] = useState(false);
   const [bulkCmd, setBulkCmd] = useState(false);
@@ -40,7 +53,9 @@ export function DevicesPage() {
 
   const all = devices.data ?? [];
   const online = all.filter((d) => d.online).length;
-  const lowBatt = all.filter((d) => (d.telemetry.battery?.level ?? 100) < 20 && !d.telemetry.battery?.charging).length;
+  const lowBatt = all.filter(
+    (d) => (d.telemetry.battery?.level ?? 100) < 20 && !d.telemetry.battery?.charging,
+  ).length;
   const alerts = all.reduce((n, d) => n + d.active_alerts, 0);
 
   const toggle = (id: string) =>
@@ -90,8 +105,18 @@ export function DevicesPage() {
       </div>
 
       <div className="row" style={{ marginBottom: 14 }}>
-        <input className="search" placeholder="Search name, URL, model, IP…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select style={{ width: 'auto' }} value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Group">
+        <input
+          className="search"
+          placeholder="Search name, URL, model, IP…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <select
+          style={{ width: 'auto' }}
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+          aria-label="Group"
+        >
           <option value="">All groups</option>
           <option value="none">No group</option>
           {(groups.data ?? []).map((g) => (
@@ -100,7 +125,12 @@ export function DevicesPage() {
             </option>
           ))}
         </select>
-        <select style={{ width: 'auto' }} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+        <select
+          style={{ width: 'auto' }}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          aria-label="Status"
+        >
           <option value="">Any status</option>
           <option value="online">Online</option>
           <option value="offline">Offline</option>
@@ -108,7 +138,10 @@ export function DevicesPage() {
         </select>
         <div style={{ flex: 1 }} />
         {isAdmin && list.length > 0 && (
-          <button className="btn sm" onClick={() => setSelected(selected.size ? new Set() : new Set(list.map((d) => d.id)))}>
+          <button
+            className="btn sm"
+            onClick={() => setSelected(selected.size ? new Set() : new Set(list.map((d) => d.id)))}
+          >
             {selected.size ? 'Clear selection' : 'Select all'}
           </button>
         )}
@@ -128,7 +161,9 @@ export function DevicesPage() {
       ) : all.length === 0 ? (
         <div className="card">
           <Empty title="No devices yet">
-            <p>Enroll a tablet running the FreeKiosk app: scan a QR code from its Cloud Management settings.</p>
+            <p>
+              Enroll a tablet running the FreeKiosk app: scan a QR code from its Cloud Management settings.
+            </p>
             {isAdmin && (
               <button className="btn primary" onClick={() => setEnroll(true)}>
                 <Icon name="plus" /> Add device
@@ -143,7 +178,13 @@ export function DevicesPage() {
       ) : view === 'grid' ? (
         <div className="device-grid">
           {list.map((d) => (
-            <DeviceCard key={d.id} d={d} selectable={isAdmin} selected={selected.has(d.id)} onToggle={() => toggle(d.id)} />
+            <DeviceCard
+              key={d.id}
+              d={d}
+              selectable={isAdmin}
+              selected={selected.has(d.id)}
+              onToggle={() => toggle(d.id)}
+            />
           ))}
         </div>
       ) : (
@@ -179,7 +220,10 @@ export function DevicesPage() {
 
       {bulkCmd && (
         <Modal title={`Command for ${selected.size} device(s)`} onClose={() => setBulkCmd(false)} wide>
-          <CommandPanel target={{ device_ids: [...selected], label: `${selected.size} devices` }} onSent={() => setBulkCmd(false)} />
+          <CommandPanel
+            target={{ device_ids: [...selected], label: `${selected.size} devices` }}
+            onSent={() => setBulkCmd(false)}
+          />
         </Modal>
       )}
       {enroll && <EnrollDialog onClose={() => setEnroll(false)} />}
@@ -225,7 +269,17 @@ function NetInfo({ d }: { d: Device }) {
   return null;
 }
 
-function DeviceCard({ d, selectable, selected, onToggle }: { d: Device; selectable: boolean; selected: boolean; onToggle: () => void }) {
+function DeviceCard({
+  d,
+  selectable,
+  selected,
+  onToggle,
+}: {
+  d: Device;
+  selectable: boolean;
+  selected: boolean;
+  onToggle: () => void;
+}) {
   const t = d.telemetry;
   const nav = useNavigate();
   return (
@@ -235,7 +289,11 @@ function DeviceCard({ d, selectable, selected, onToggle }: { d: Device; selectab
           <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${d.name}`} />
         </label>
       )}
-      <Link to={`/devices/${d.id}`} className={`thumb ${d.online ? '' : 'offline'}`} aria-label={`Open ${d.name}`}>
+      <Link
+        to={`/devices/${d.id}`}
+        className={`thumb ${d.online ? '' : 'offline'}`}
+        aria-label={`Open ${d.name}`}
+      >
         {d.screenshot_id ? (
           <img src={`/api/screenshots/${d.screenshot_id}`} alt={`Screen of ${d.name}`} loading="lazy" />
         ) : (
@@ -259,7 +317,11 @@ function DeviceCard({ d, selectable, selected, onToggle }: { d: Device; selectab
           {shortUrl(t.app?.current_url)}
         </div>
         <div className="metrics">
-          {t.battery ? <Battery level={t.battery.level} charging={t.battery.charging} /> : <span className="faint">Mains</span>}
+          {t.battery ? (
+            <Battery level={t.battery.level} charging={t.battery.charging} />
+          ) : (
+            <span className="faint">Mains</span>
+          )}
           <NetInfo d={d} />
           <span title="Screen">
             <Icon name="screen" className="metric-ic" />
@@ -311,7 +373,12 @@ function DeviceTable({
               <tr key={d.id}>
                 {selectable && (
                   <td>
-                    <input type="checkbox" checked={selected.has(d.id)} onChange={() => onToggle(d.id)} aria-label={`Select ${d.name}`} />
+                    <input
+                      type="checkbox"
+                      checked={selected.has(d.id)}
+                      onChange={() => onToggle(d.id)}
+                      aria-label={`Select ${d.name}`}
+                    />
                   </td>
                 )}
                 <td>
@@ -388,11 +455,13 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
       {!res ? (
         <form className="stack" onSubmit={create}>
           <p className="muted" style={{ margin: 0 }}>
-            Create an enrollment code, then scan its QR code from the tablet (FreeKiosk → Settings → Advanced → Cloud Management → scan).
+            Create an enrollment code, then scan its QR code from the tablet (FreeKiosk → Settings → Advanced
+            → Cloud Management → scan).
           </p>
           {localhost && (
             <div className="warn-box small">
-              PUBLIC_URL is <b>{info.data!.public_url}</b>: a tablet cannot reach "localhost". Set PUBLIC_URL to this server's LAN address.
+              PUBLIC_URL is <b>{info.data!.public_url}</b>: a tablet cannot reach "localhost". Set PUBLIC_URL
+              to this server's LAN address.
             </div>
           )}
           <ErrorBox error={error} />
@@ -425,14 +494,22 @@ export function EnrollDialog({ onClose, groupId }: { onClose: () => void; groupI
             </label>
             <label className="field">
               Valid for (hours)
-              <input type="number" min={1} max={8760} value={hours} onChange={(e) => setHours(Number(e.target.value))} />
+              <input
+                type="number"
+                min={1}
+                max={8760}
+                value={hours}
+                onChange={(e) => setHours(Number(e.target.value))}
+              />
             </label>
             <label className="field">
               Uses <span className="hint">empty = unlimited</span>
               <input type="number" min={1} value={uses} onChange={(e) => setUses(e.target.value)} />
             </label>
           </div>
-          <div className="warn-box small">Enrolling resets the tablet's local FreeKiosk settings; it then takes its configuration from here.</div>
+          <div className="warn-box small">
+            Enrolling resets the tablet's local FreeKiosk settings; it then takes its configuration from here.
+          </div>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="btn" type="button" onClick={onClose}>
               Cancel

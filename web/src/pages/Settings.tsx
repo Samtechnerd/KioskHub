@@ -53,7 +53,11 @@ function ServerInfo({ i }: { i: Info }) {
         <dt>Public URL</dt>
         <dd className="mono">
           {i.public_url}{' '}
-          {i.https ? <span className="badge good">https</span> : <span className="badge warning">http — APK installs need https</span>}
+          {i.https ? (
+            <span className="badge good">https</span>
+          ) : (
+            <span className="badge warning">http — APK installs need https</span>
+          )}
         </dd>
         <dt>Organisation</dt>
         <dd>{i.org_name}</dd>
@@ -64,7 +68,13 @@ function ServerInfo({ i }: { i: Info }) {
         <dt>Offline after</dt>
         <dd>{i.offline_after_seconds} s without heartbeat</dd>
         <dt>Email (SMTP)</dt>
-        <dd>{i.smtp_configured ? <span className="badge good">configured</span> : <span className="badge">not configured</span>}</dd>
+        <dd>
+          {i.smtp_configured ? (
+            <span className="badge good">configured</span>
+          ) : (
+            <span className="badge">not configured</span>
+          )}
+        </dd>
         <dt>MQTT</dt>
         <dd>
           {!i.mqtt.enabled ? (
@@ -88,12 +98,14 @@ function HomeAssistant({ i }: { i: Info }) {
     <div className="card card-body">
       <h2>Home Assistant</h2>
       <p className="small" style={{ marginTop: 0 }}>
-        With <code>MQTT_URL</code> pointing at the broker Home Assistant uses, every device appears in Home Assistant automatically (MQTT
-        discovery) with battery, Wi-Fi, storage, uptime, URL, online and charging sensors, a screen and kiosk-lock switch, brightness and
-        volume sliders, a URL text field and buttons (reload, screenshot, wake, clear cache, reboot).
+        With <code>MQTT_URL</code> pointing at the broker Home Assistant uses, every device appears in Home
+        Assistant automatically (MQTT discovery) with battery, Wi-Fi, storage, uptime, URL, online and
+        charging sensors, a screen and kiosk-lock switch, brightness and volume sliders, a URL text field and
+        buttons (reload, screenshot, wake, clear cache, reboot).
       </p>
       <p className="small">
-        Status: {i.mqtt.enabled ? (i.mqtt.connected ? 'publishing' : 'waiting for the broker') : 'MQTT is off'}.
+        Status:{' '}
+        {i.mqtt.enabled ? (i.mqtt.connected ? 'publishing' : 'waiting for the broker') : 'MQTT is off'}.
       </p>
       <h3>Topics</h3>
       <pre className="small">{`kioskhub/status                       online | offline
@@ -104,10 +116,14 @@ kioskhub/devices/<id>/cmd/<name>      reload, screen ON/OFF, brightness 0-100,
 kioskhub/devices/<id>/command         {"type": "toast", "params": {"message": "Hi"}}`}</pre>
       <h3 style={{ marginTop: 12 }}>REST API</h3>
       <p className="small" style={{ margin: 0 }}>
-        Everything the dashboard does is available at <code>{i.public_url}/api/…</code> with an API token (<code>Authorization: Bearer khp_…</code>
+        Everything the dashboard does is available at <code>{i.public_url}/api/…</code> with an API token (
+        <code>Authorization: Bearer khp_…</code>
         ). See docs/API.md. Example:
       </p>
-      <pre className="small" style={{ marginTop: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{`curl -H "Authorization: Bearer $TOKEN" ${i.public_url}/api/devices
+      <pre
+        className="small"
+        style={{ marginTop: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}
+      >{`curl -H "Authorization: Bearer $TOKEN" ${i.public_url}/api/devices
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\
   -d '{"type":"reload","all":true}' ${i.public_url}/api/commands`}</pre>
     </div>
@@ -147,11 +163,22 @@ function Tokens() {
     <div className="card card-body stack">
       <h2 style={{ margin: 0 }}>API tokens</h2>
       <p className="muted small" style={{ margin: 0 }}>
-        For scripts and Home Assistant REST integrations. A token acts as you, with at most the role you choose.
+        For scripts and Home Assistant REST integrations. A token acts as you, with at most the role you
+        choose.
       </p>
       <form className="row" onSubmit={create}>
-        <input style={{ flex: 1, minWidth: 160 }} placeholder="Token name, e.g. home-assistant" value={name} onChange={(e) => setName(e.target.value)} required />
-        <select style={{ width: 'auto' }} value={role} onChange={(e) => setRole(e.target.value as 'viewer' | 'admin')}>
+        <input
+          style={{ flex: 1, minWidth: 160 }}
+          placeholder="Token name, e.g. home-assistant"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <select
+          style={{ width: 'auto' }}
+          value={role}
+          onChange={(e) => setRole(e.target.value as 'viewer' | 'admin')}
+        >
           <option value="viewer">Read-only</option>
           {isAdmin && <option value="admin">Full control</option>}
         </select>
@@ -178,7 +205,13 @@ function Tokens() {
                   <button
                     className="btn sm danger"
                     onClick={async () => {
-                      if (await confirm('Revoke token', `Revoke "${t.name}"? Anything using it stops working.`, { danger: true, confirm: 'Revoke' })) {
+                      if (
+                        await confirm(
+                          'Revoke token',
+                          `Revoke "${t.name}"? Anything using it stops working.`,
+                          { danger: true, confirm: 'Revoke' },
+                        )
+                      ) {
                         await api.del(`/api/tokens/${t.id}`);
                         tokens.reload();
                       }
@@ -193,10 +226,21 @@ function Tokens() {
         </table>
       )}
       {created && (
-        <Modal title="Your new token" onClose={() => setCreated(null)} footer={<button className="btn primary" onClick={() => setCreated(null)}>I saved it</button>}>
+        <Modal
+          title="Your new token"
+          onClose={() => setCreated(null)}
+          footer={
+            <button className="btn primary" onClick={() => setCreated(null)}>
+              I saved it
+            </button>
+          }
+        >
           <div className="warn-box small">Copy it now: it is not shown again.</div>
           <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', userSelect: 'all' }}>{created}</pre>
-          <button className="btn" onClick={() => void navigator.clipboard?.writeText(created).then(() => toast('Copied'))}>
+          <button
+            className="btn"
+            onClick={() => void navigator.clipboard?.writeText(created).then(() => toast('Copied'))}
+          >
             Copy
           </button>
         </Modal>
@@ -228,11 +272,24 @@ function Password() {
       <ErrorBox error={error} />
       <label className="field">
         Current password
-        <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        <input
+          type="password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
       </label>
       <label className="field">
         New password
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="new-password"
+          minLength={8}
+          required
+        />
       </label>
       <div>
         <button className="btn primary">Change password</button>
