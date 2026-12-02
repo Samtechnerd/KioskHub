@@ -59,8 +59,12 @@ jobs:
           AGENT_KEYSTORE_B64: ${{ secrets.AGENT_KEYSTORE_B64 }}
           AGENT_KEYSTORE_PASS: ${{ secrets.AGENT_KEYSTORE_PASS }}
         run: |
-          if [ -n "$AGENT_KEYSTORE_B64" ]; then echo "$AGENT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/agent.keystore"; fi
+          # Refuse to publish with a throwaway key: tablets could never update to a later release.
+          if [ -z "$AGENT_KEYSTORE_B64" ]; then echo "::error::Set the AGENT_KEYSTORE_B64 and AGENT_KEYSTORE_PASS secrets"; exit 1; fi
+          echo "$AGENT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/agent.keystore"
           AGENT_KEYSTORE="$RUNNER_TEMP/agent.keystore" ./agent/build.sh
       - uses: softprops/action-gh-release@v2
         with:
+          name: KioskHub ${{ github.ref_name }}
+          body_path: .github/RELEASE_NOTES.md
           files: agent/build/kioskhub-agent.apk
