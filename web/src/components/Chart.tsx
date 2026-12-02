@@ -88,7 +88,11 @@ export function LineChart({
   const tlabel = (t: number) =>
     new Date(t).toLocaleString(
       undefined,
-      span > 36 * 3600_000 ? { month: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' },
+      span > 36 * 3600_000
+        ? { month: 'short', day: 'numeric' }
+        : span > 12 * 3600_000
+          ? { weekday: 'short', hour: '2-digit', minute: '2-digit' }
+          : { hour: '2-digit', minute: '2-digit' },
     );
 
   const onMove = (e: React.PointerEvent) => {

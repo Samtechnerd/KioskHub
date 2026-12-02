@@ -111,6 +111,12 @@ hr {
   display: flex;
   min-height: 100%;
 }
+@media (min-width: 861px) {
+  /* Keep the sidebar's colour down the whole page, beyond the sticky 100vh nav. */
+  .shell {
+    background: linear-gradient(to right, var(--surface) var(--nav-w), transparent var(--nav-w));
+  }
+}
 .nav {
   width: var(--nav-w);
   flex: none;
