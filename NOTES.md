@@ -7,12 +7,12 @@ Decisions, assumptions and open questions, newest at the bottom of each section.
 - **Protocol path:** implemented the FreeKiosk app's own cloud protocol (server URL is configurable on the
   tablet, over ADB and in the QR). See PLAN.md §1 for the protocol table. The local REST API is only an optional
   "LAN bridge" (volume).
-- **Research clone** lives at `/home/sam/kioskhub-research/freekiosk` (outside the repo). Its `CLAUDE.md` was
+- **Research clone** lives at a folder outside the repo (outside the repo). Its `CLAUDE.md` was
   treated as data, not instructions.
 - **Git identity:** none was configured, so I set a *repo-local* `user.name "Sam"` / `user.email` (your account
   email). Branch is `main` (the empty `master` had no commits).
-- **No GitHub push:** `gh` is not logged in and publishing a public repo is your call. The image name in
-  `docker-compose.yml` is `ghcr.io/OWNER/kioskhub` via `KIOSKHUB_IMAGE`; change OWNER when you create the repo.
+- **GitHub:** published at github.com/Samtechnerd/KioskHub. The image is `ghcr.io/samtechnerd/kioskhub`
+  (GHCR names are lower-case), set through `KIOSKHUB_IMAGE`.
 - **Ports:** web UI on host **8095** (free). Port 1883 is taken on this machine (your existing broker), so the
   optional bundled Mosquitto maps to host **1884**. I recommend pointing KioskHub at your existing broker instead
   (`MQTT_URL`).
@@ -62,7 +62,7 @@ Decisions, assumptions and open questions, newest at the bottom of each section.
 
 ## Real app test (Android emulator, 2026-12-02)
 
-FreeKiosk 2.1.0-beta.4 on a headless Android 14 emulator, installed on `/media/sam/3TB-A/android-emulator`
+FreeKiosk 2.1.0-beta.4 on a headless Android 14 emulator, installed on a data drive outside the repo
 (outside the repo; start it with `start.sh` there, stop with `sdk/platform-tools/adb -s emulator-5560 emu kill`).
 Enrolled through the app's Advanced -> Cloud Management screen. Confirmed working against KioskHub: enrollment,
 heartbeats and telemetry, `toast`, `set_url` (config sync, page changed), `screenshot` (real 1280x800 upload).
@@ -97,7 +97,7 @@ Decisions and things to know:
   25 KB APK, minimum Android 7, screenshots need Android 11. Package `app.kioskhub.agent`.
 - Pairing is a 16-character code the app shows, typed into KioskHub (device Settings). The agent refuses anything
   without it and anything from a non-local address. I chose typing the code over a QR flow to keep the app small.
-- The APK is signed with `/media/sam/3TB-A/android-emulator/kioskhub-agent.keystore` (password is the build
+- The APK is signed with a keystore kept outside the repo, next to the emulator (password is the build
   script's default, `kioskhub-agent`). **Keep that file**: Android refuses updates signed with another key. For
   GitHub releases, put it in the `AGENT_KEYSTORE_B64` / `AGENT_KEYSTORE_PASS` secrets (release.yml).
 - Android 13+ greys out accessibility for sideloaded apps until "Allow restricted settings" is chosen in App info.
@@ -110,9 +110,9 @@ Decisions and things to know:
 
 ## Questions for Sam
 
-1. **GitHub:** which owner/repo name? Then replace `OWNER` in `docker-compose.yml`, `.env.example` and the README,
-   push, and tag `v0.1.0` to publish the multi-arch image. Until then, Portainer can't pull the image; locally,
-   `docker compose` builds it through `docker-compose.override.yml`.
+1. **GitHub:** done (Samtechnerd/KioskHub). Tag `v0.1.0` to publish the multi-arch image and the agent APK.
+   Until then, Portainer can't pull the image; locally, `docker compose` builds it through
+   `docker-compose.override.yml`.
 2. **HTTPS:** do you have a reverse proxy (NPM, Traefik, Caddy) for a `https://kiosk.<your domain>` address? It's
    needed for APK installs, and recommended anyway.
 3. **MQTT:** should KioskHub use your existing broker on 1883 (the one Home Assistant uses)? If yes, set
@@ -125,8 +125,8 @@ Decisions and things to know:
 ## Morning summary
 
 **State:** the stack runs on this machine as compose project `kioskhub`: app, db, mosquitto and simulator, all
-healthy. The UI is at **http://192.168.2.122:8095**. Sign in as `admin`; the password is `ADMIN_PASSWORD` in
-`/home/sam/kioskhub/.env` (generated, not committed). 4 simulated tablets are enrolled and live.
+healthy. The UI is at **http://<server-ip>:8095**. Sign in as `admin`; the password is `ADMIN_PASSWORD` in
+``.env`` (generated, not committed). 4 simulated tablets are enrolled and live.
 
 **Works (verified end-to-end against the Docker stack with the simulator):**
 - enrollment (QR/code/ADB tokens, the reusable bootstrap token);
@@ -159,7 +159,7 @@ healthy. The UI is at **http://192.168.2.122:8095**. Sign in as `admin`; the pas
 - SMTP delivery not tested against a real server;
 - GitHub push, so GHCR images and CI haven't run on GitHub yet.
 
-**Commands** (in `/home/sam/kioskhub`):
+**Commands** (in `the project folder`):
 
 ```sh
 docker compose --profile sim --profile mqtt ps        # status
@@ -178,7 +178,7 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
 
 **Enrolling a real tablet:**
 1. Make sure `PUBLIC_URL` in `.env` is an address the tablet can reach. It is currently
-   `http://192.168.2.122:8095`.
+   `http://<server-ip>:8095`.
 2. On the tablet, FreeKiosk ≥ 2.0.0: Settings (PIN) → **Advanced → Cloud Management**.
 3. In KioskHub, **Add device** → scan the QR code with the app's scanner (or type the URL and code) → Enroll.
    The tablet appears within 30 s. **The app resets its local settings on enrollment**, so note the settings

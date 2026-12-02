@@ -60,7 +60,7 @@ over **HTTPS**; this is an Android/app rule.
 You need Docker with the Compose plugin.
 
 ```sh
-git clone https://github.com/OWNER/kioskhub.git && cd kioskhub
+git clone https://github.com/Samtechnerd/KioskHub.git kioskhub && cd kioskhub
 cp .env.example .env
 # Edit .env: set POSTGRES_PASSWORD, APP_SECRET (openssl rand -hex 32), and PUBLIC_URL to an address
 # the tablets can reach, e.g. http://192.168.1.10:8095
@@ -77,8 +77,7 @@ docker compose --profile sim up -d     # 4 fake tablets (SIM_DEVICES)
 
 ### Portainer
 
-In **Stacks → Add stack → Web editor**, paste [`docker-compose.yml`](docker-compose.yml) and replace
-`OWNER` in the image name. Add `POSTGRES_PASSWORD`, `APP_SECRET` and `PUBLIC_URL` under
+In **Stacks → Add stack → Web editor**, paste [`docker-compose.yml`](docker-compose.yml). Add `POSTGRES_PASSWORD`, `APP_SECRET` and `PUBLIC_URL` under
 _Environment variables_, then deploy. The file only pulls images and keeps data in named volumes
 (`kioskhub-data`, `kioskhub-db`).
 

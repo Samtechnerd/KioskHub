@@ -10,7 +10,7 @@ name: kioskhub
 
 services:
   app:
-    image: ${KIOSKHUB_IMAGE:-ghcr.io/OWNER/kioskhub:latest}
+    image: ${KIOSKHUB_IMAGE:-ghcr.io/samtechnerd/kioskhub:latest}
     restart: unless-stopped
     depends_on:
       db:
@@ -83,7 +83,7 @@ services:
 
   # Fake tablets that speak the FreeKiosk cloud protocol, for demos and development.
   simulator:
-    image: ${KIOSKHUB_IMAGE:-ghcr.io/OWNER/kioskhub:latest}
+    image: ${KIOSKHUB_IMAGE:-ghcr.io/samtechnerd/kioskhub:latest}
     profiles: ['sim']
     restart: unless-stopped
     depends_on:
