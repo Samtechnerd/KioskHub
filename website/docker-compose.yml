@@ -1,0 +1,14 @@
+# The KioskHub showcase website: static files served by busybox httpd.
+#   docker compose -f website/docker-compose.yml up -d
+# Then point a Cloudflare Tunnel (or any reverse proxy) at http://localhost:8096.
+name: kioskhub-site
+services:
+  web:
+    image: busybox:latest
+    command: ['httpd', '-f', '-v', '-p', '8080', '-h', '/www', '-c', '/etc/httpd.conf']
+    volumes:
+      - ./public:/www:ro
+      - ./httpd.conf:/etc/httpd.conf:ro
+    ports:
+      - '${SITE_PORT:-8096}:8080'
+    restart: unless-stopped

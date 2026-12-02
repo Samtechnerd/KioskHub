@@ -202,3 +202,11 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
 4. Alternatively, by ADB: the dialog shows the `adb shell am start … --es cloud_url … --es cloud_token …`
    command with your values.
 5. For volume control, enable the app's REST API: the LAN bridge then uses it automatically.
+
+## Showcase website (website/)
+
+- Static page in `website/public`, served by a tiny busybox httpd container (compose project `kioskhub-site`, port
+  8096) so it can sit behind the Cloudflare tunnel at kioskhub.sampatton.fyi.
+- Screenshots are real captures of this instance (simulated tablets + the Android emulator), dark mode, WebP at 2x.
+  The enrollment code shown in `enroll.webp` was revoked straight after the capture.
+- Wording keeps to "compatible with the FreeKiosk app"; the footer says KioskHub is unaffiliated.

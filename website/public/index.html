@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KioskHub: self-hosted fleet management for Android kiosk tablets</title>
+    <meta
+      name="description"
+      content="Enroll Android kiosk tablets with a QR code, watch and tap them live, push settings to whole groups, stream the front camera and plug it all into Home Assistant. Open source, runs in Docker on your own server."
+    />
+    <meta property="og:title" content="KioskHub: your tablet fleet, on your own server" />
+    <meta
+      property="og:description"
+      content="Self-hosted fleet management for Android kiosk tablets. Compatible with the FreeKiosk app. MIT licensed."
+    />
+    <meta property="og:image" content="img/devices.webp" />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0b0e14" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav" id="top">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="KioskHub home">
+          <img src="favicon.svg" alt="" width="28" height="28" />
+          <span>KioskHub</span>
+        </a>
+        <nav aria-label="Sections">
+          <ul class="nav-links">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#live">Live view</a></li>
+            <li><a href="#agent">Agent</a></li>
+            <li><a href="#home-assistant">Home Assistant</a></li>
+            <li><a href="#setup">Setup</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+        <a class="btn btn-ghost nav-gh" href="https://github.com/Samtechnerd/KioskHub">
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+          GitHub
+        </a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Open source · Self-hosted · MIT</p>
+            <h1>Your kiosk tablets,<br /><span class="grad">on your own server.</span></h1>
+            <p class="lead">
+              KioskHub manages Android kiosk tablets running the
+              <a href="https://github.com/RushB-fr/freekiosk">FreeKiosk</a> app. Enroll them with a QR code,
+              see them all live, tap and swipe on them from your browser, push settings to whole groups,
+              stream the front camera and wire everything into Home Assistant. One Docker stack, no cloud
+              account, no per-device fee.
+            </p>
+            <div class="cta">
+              <a class="btn btn-primary" href="#setup">Set it up in 5 minutes</a>
+              <a class="btn btn-ghost" href="https://github.com/Samtechnerd/KioskHub">View the code</a>
+            </div>
+            <ul class="chips" aria-label="At a glance">
+              <li>Docker &amp; Portainer</li>
+              <li>amd64 + arm64</li>
+              <li>Home Assistant MQTT</li>
+              <li>RTSP camera</li>
+            </ul>
+          </div>
+          <figure class="hero-shot">
+            <div class="browser">
+              <div class="browser-bar" aria-hidden="true">
+                <i></i><i></i><i></i><span>kioskhub.local</span>
+              </div>
+              <img
+                src="img/devices.webp"
+                width="2880"
+                height="1800"
+                alt="The KioskHub device list: five tablets with live screenshots, battery, Wi-Fi and online status"
+                data-zoom
+              />
+            </div>
+            <figcaption>
+              The device list, live over Server-Sent Events. Thumbnails are real screenshots.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Stats -->
+      <section class="stats" aria-label="Numbers">
+        <div class="wrap stats-grid">
+          <div><b>1</b><span>container + Postgres</span></div>
+          <div><b>30 s</b><span>heartbeats from every tablet</span></div>
+          <div><b>≈1 fps</b><span>live view, with taps</span></div>
+          <div><b>€0</b><span>per device, forever</span></div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section id="features" class="section">
+        <div class="wrap">
+          <header class="section-head">
+            <p class="eyebrow">Everything in one place</p>
+            <h2>What a fleet actually needs</h2>
+            <p class="sub">
+              Built for shops, offices, schools and homes with a handful to a few hundred wall tablets.
+            </p>
+          </header>
+          <div class="features">
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z" />
+              </svg>
+              <h3>Enroll with a QR code</h3>
+              <p>
+                Scan from the app's Cloud Management screen, type a code, or run one ADB command. Codes can
+                expire, be single-use, and pre-assign a group or profile.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v4M5 7l2 2M19 7l-2 2M4 14h4l2-4 4 8 2-4h4" />
+              </svg>
+              <h3>Factory-reset setup QR</h3>
+              <p>
+                Tap six times on Android's first setup screen and scan. The tablet installs FreeKiosk as
+                Device Owner, joins Wi-Fi and enrolls itself.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="3" width="16" height="18" rx="2" />
+                <path d="M8 7h8M8 11h8M8 15h5" />
+              </svg>
+              <h3>Live device list</h3>
+              <p>
+                Online status, battery and charging, Wi-Fi, current URL, screen, storage, memory, uptime and
+                app version, updated as heartbeats arrive.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
+              <h3>Remote commands</h3>
+              <p>
+                Reload, change URL, screen on/off, brightness, volume, messages, text to speech, sounds,
+                JavaScript, launch apps, Wi-Fi, lock, PIN, reboot.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h10M4 12h16M4 18h7M17 4v4M14 10v4M14 16v4" />
+              </svg>
+              <h3>Configuration profiles</h3>
+              <p>
+                App settings and a PIN, layered group profile → device profile → per-device overrides. Edit
+                once, every tablet picks it up.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+              <h3>APK distribution</h3>
+              <p>
+                Upload an APK once and install it on a device, a group or the whole fleet, with install status
+                per tablet.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              <h3>Scheduler</h3>
+              <p>
+                Screens off at 23:00 on weekdays, reload every morning. Simple mode or cron, with time zones
+                and a preview of the next runs.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 16V11a6 6 0 1112 0v5l2 2H4zM10 21h4" />
+              </svg>
+              <h3>Alerts</h3>
+              <p>
+                Offline, low battery, low storage, restarted, command failed. By email, signed webhook or
+                ntfy, and on the dashboard.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 20l5-7 4 4 4-6 5 9" />
+                <path d="M3 4v16h18" />
+              </svg>
+              <h3>History graphs</h3>
+              <p>Battery, Wi-Fi, storage, memory, uptime and brightness, from six hours to thirty days.</p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="9" cy="8" r="3.5" />
+                <path d="M2.5 20a6.5 6.5 0 0113 0M17 11a3 3 0 100-6M18 20h3.5a5 5 0 00-4-5" />
+              </svg>
+              <h3>Users &amp; API tokens</h3>
+              <p>
+                Admins and read-only viewers. Scoped tokens for scripts, and a documented REST API for
+                everything the dashboard does.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />
+              </svg>
+              <h3>Home Assistant</h3>
+              <p>
+                MQTT discovery creates sensors, switches, sliders and buttons for every tablet. No YAML
+                needed.
+              </p>
+            </article>
+            <article class="feature">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h7" /></svg>
+              <h3>Activity log</h3>
+              <p>Who did what, to which tablet, and when. Exportable as CSV.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live view -->
+      <section id="live" class="section section-alt">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">Live view &amp; remote</p>
+            <h2>See the screen. Tap it from your desk.</h2>
+            <p class="sub">
+              Open a tablet and watch its screen at up to two frames a second. Click the picture to tap, drag
+              to swipe, use the arrows and OK, or type straight into the focused field.
+            </p>
+            <ul class="ticks">
+              <li><b>Taps in the kiosk page</b> work out of the box through the app's local API.</li>
+              <li><b>Taps anywhere</b>, including Android dialogs and other apps, with KioskHub Agent.</li>
+              <li><b>Keyboard mode</b>: arrows, Enter, Esc and letters go to the tablet.</li>
+              <li>
+                <b>Private by design</b>: the browser never talks to the tablet, and live view pauses itself
+                after ten idle minutes.
+              </li>
+            </ul>
+          </div>
+          <figure class="shot">
+            <img
+              src="img/live-view.webp"
+              width="2880"
+              height="1800"
+              loading="lazy"
+              alt="Live view of a tablet showing a web page, with remote buttons: arrows, OK, back, home, recent apps, notifications and typing"
+              data-zoom
+            />
+            <figcaption>
+              The real FreeKiosk app on an Android 14 tablet, driven from the dashboard.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Tour -->
+      <section id="tour" class="section">
+        <div class="wrap">
+          <header class="section-head">
+            <p class="eyebrow">Take the tour</p>
+            <h2>A dashboard you'll actually want to open</h2>
+            <p class="sub">Light and dark mode, keyboard friendly, and it works on your phone.</p>
+          </header>
+          <div class="tabs" role="tablist" aria-label="Screens">
+            <button
+              role="tab"
+              aria-selected="true"
+              aria-controls="tour-panel"
+              data-img="enroll"
+              data-caption="Add device: a one-time code, its QR, and the ADB command with your values filled in."
+            >
+              Enroll
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="history"
+              data-caption="History: battery, Wi-Fi, storage, memory, uptime and brightness, with a table view."
+            >
+              History
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="control"
+              data-caption="Control: every command, with its parameters, on one tablet or many."
+            >
+              Commands
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="profiles"
+              data-caption="Profiles: a set of app settings and a PIN, applied to groups or single tablets."
+            >
+              Profiles
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="schedules"
+              data-caption="Schedules: simple or cron, with time zones and the next runs."
+            >
+              Schedules
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="alerts"
+              data-caption="Alerts: rules, channels (email, webhook, ntfy) and what's firing now."
+            >
+              Alerts
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="apks"
+              data-caption="Apps: upload once, install on a device, a group or everything."
+            >
+              Apps
+            </button>
+            <button
+              role="tab"
+              aria-selected="false"
+              aria-controls="tour-panel"
+              data-img="devices-light"
+              data-caption="Light mode follows your system setting."
+            >
+              Light mode
+            </button>
+          </div>
+          <figure class="shot tour-shot" id="tour-panel" role="tabpanel">
+            <img
+              src="img/enroll.webp"
+              width="2880"
+              height="1800"
+              loading="lazy"
+              alt="KioskHub screen"
+              data-zoom
+            />
+            <figcaption>
+              Add device: a one-time code, its QR, and the ADB command with your values filled in.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- Agent -->
+      <section id="agent" class="section section-alt">
+        <div class="wrap split split-rev">
+          <figure class="shot shot-narrow">
+            <img
+              src="img/agent-card.webp"
+              width="1138"
+              height="1268"
+              loading="lazy"
+              alt="The KioskHub Agent card: paired, front camera stream on with its RTSP address, and status (app in front, screen, battery temperature, Wi-Fi)"
+              data-zoom
+            />
+          </figure>
+          <div>
+            <p class="eyebrow">Optional companion app</p>
+            <h2>KioskHub Agent: the bits the kiosk app can't do</h2>
+            <p class="sub">
+              A tiny open-source Android app (about 40&nbsp;KB) that runs next to FreeKiosk. Scan a QR code
+              from the device page to install it, switch it on under Accessibility, type its code into
+              KioskHub. Done.
+            </p>
+            <ul class="ticks">
+              <li><b>Tap anywhere</b>, long-press and swipe, on any screen.</li>
+              <li><b>Back, Home, Recent apps, Notifications, Quick settings</b> from the remote.</li>
+              <li><b>Full-screen live view</b>, status bar and system pop-ups included.</li>
+              <li>
+                <b>Front camera over RTSP</b>: H.264, 720p at 15&nbsp;fps, only on while someone watches.
+              </li>
+              <li><b>Extra facts</b>: the app in front, screen state, battery temperature, Wi-Fi signal.</li>
+              <li>
+                <b>Locked down</b>: answers only your local network, and only with its 16-character code.
+              </li>
+            </ul>
+            <div class="code">
+              <div class="code-head">
+                <span>Front camera stream</span><button class="copy" data-copy="rtsp">Copy</button>
+              </div>
+              <pre
+                id="rtsp"
+              ><code>rtsp://kioskhub:<span class="tok">ABCD-EFGH-JKLM-NPQR</span>@192.168.1.50:8554/front</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Home Assistant -->
+      <section id="home-assistant" class="section">
+        <div class="wrap">
+          <header class="section-head">
+            <p class="eyebrow">Home Assistant</p>
+            <h2>Every tablet shows up by itself</h2>
+            <p class="sub">
+              Point KioskHub at your MQTT broker and each tablet appears as a device with sensors, switches,
+              sliders and buttons. Automate the screens like any light.
+            </p>
+          </header>
+          <div class="ha-grid">
+            <div class="entities">
+              <h3>Entities per tablet</h3>
+              <ul>
+                <li><span class="dot s"></span>Battery, Wi-Fi signal, storage, memory, uptime</li>
+                <li><span class="dot s"></span>Last seen, current URL, IP address, app version</li>
+                <li><span class="dot b"></span>Online, charging</li>
+                <li><span class="dot w"></span>Screen, kiosk lock</li>
+                <li><span class="dot n"></span>Brightness, volume</li>
+                <li><span class="dot t"></span>URL (text)</li>
+                <li><span class="dot p"></span>Reload, screenshot, wake, clear cache, reboot</li>
+              </ul>
+            </div>
+            <div class="stack">
+              <div class="code">
+                <div class="code-head">
+                  <span>.env</span><button class="copy" data-copy="ha-env">Copy</button>
+                </div>
+                <pre id="ha-env"><code>MQTT_URL=mqtt://homeassistant.local:1883
+MQTT_USERNAME=kioskhub
+MQTT_PASSWORD=change-me</code></pre>
+              </div>
+              <div class="code">
+                <div class="code-head">
+                  <span>automations.yaml: screens off at night</span
+                  ><button class="copy" data-copy="ha-auto">Copy</button>
+                </div>
+                <pre id="ha-auto"><code>- alias: Lobby tablet off at night
+  triggers:
+    - trigger: time
+      at: "23:00:00"
+  actions:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.lobby_tablet_screen</code></pre>
+              </div>
+              <div class="code">
+                <div class="code-head">
+                  <span>go2rtc / Frigate: the front camera</span
+                  ><button class="copy" data-copy="ha-cam">Copy</button>
+                </div>
+                <pre id="ha-cam"><code>go2rtc:
+  streams:
+    lobby_tablet: rtsp://kioskhub:ABCD-EFGH-JKLM-NPQR@192.168.1.50:8554/front</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section section-alt" id="how">
+        <div class="wrap">
+          <header class="section-head">
+            <p class="eyebrow">How it works</p>
+            <h2>Nothing on the tablet is modified</h2>
+            <p class="sub">
+              FreeKiosk has a built-in cloud client with a configurable server. KioskHub speaks that protocol,
+              so the tablets just point at your server instead.
+            </p>
+          </header>
+          <div
+            class="diagram"
+            role="img"
+            aria-label="Tablets send heartbeats to KioskHub over HTTPS. KioskHub stores data in Postgres, serves the dashboard to browsers, publishes to Home Assistant over MQTT, and sends alerts by email, webhook or ntfy. Live view and the agent use the local network."
+          >
+            <div class="node">
+              <b>Tablets</b>
+              <span>FreeKiosk app</span>
+              <span>+ KioskHub Agent (optional)</span>
+            </div>
+            <div class="arrow">
+              <span>heartbeat every 30 s<br />commands · config · screenshots</span>
+            </div>
+            <div class="node node-main">
+              <b>KioskHub</b>
+              <span>Node.js · Fastify · React</span>
+              <span>Postgres</span>
+            </div>
+            <div class="arrow">
+              <span>dashboard · REST · SSE<br />MQTT · email · webhook · ntfy</span>
+            </div>
+            <div class="node">
+              <b>You</b>
+              <span>browser &amp; phone</span>
+              <span>Home Assistant</span>
+            </div>
+          </div>
+          <p class="note">
+            Live view, volume and the agent use the tablet's local API over your LAN. Everything else goes
+            through the cloud protocol, so tablets can be anywhere the server is reachable.
+          </p>
+        </div>
+      </section>
+
+      <!-- Setup -->
+      <section id="setup" class="section">
+        <div class="wrap">
+          <header class="section-head">
+            <p class="eyebrow">Setup</p>
+            <h2>Up and running in three steps</h2>
+            <p class="sub">You need Docker with the Compose plugin, or Portainer.</p>
+          </header>
+          <ol class="steps">
+            <li>
+              <h3>Start the server</h3>
+              <div class="code">
+                <div class="code-head">
+                  <span>shell</span><button class="copy" data-copy="s1">Copy</button>
+                </div>
+                <pre id="s1"><code>git clone https://github.com/Samtechnerd/KioskHub.git kioskhub
+cd kioskhub
+cp .env.example .env
+# set POSTGRES_PASSWORD, APP_SECRET (openssl rand -hex 32)
+# and PUBLIC_URL, e.g. http://192.168.1.10:8095
+docker compose up -d</code></pre>
+              </div>
+              <p>
+                Open <code>http://&lt;server&gt;:8095</code> and create the admin account. On Portainer, paste
+                <code>docker-compose.yml</code> into a new stack and set the same three variables.
+              </p>
+            </li>
+            <li>
+              <h3>Enroll a tablet</h3>
+              <p>
+                Install <a href="https://github.com/RushB-fr/freekiosk/releases">FreeKiosk 2.0+</a>. In
+                KioskHub click <b>Add device</b>. On the tablet open FreeKiosk settings →
+                <b>Advanced → Cloud Management</b>, scan the QR code and tap <b>Enroll</b>. Answer Android's
+                permission pop-ups and it shows up within seconds.
+              </p>
+            </li>
+            <li>
+              <h3>Optional extras</h3>
+              <p>
+                Turn on FreeKiosk's <b>REST API</b> for live view and volume. Install
+                <b>KioskHub Agent</b> from the device's Settings tab for taps anywhere and the camera stream.
+                Set <code>MQTT_URL</code> for Home Assistant, and put it behind HTTPS (Caddy, Traefik,
+                Cloudflare Tunnel) to use APK installs.
+              </p>
+            </li>
+          </ol>
+          <div class="try">
+            <div>
+              <h3>No tablets yet?</h3>
+              <p>
+                The built-in simulator runs fake tablets that speak the real protocol: send them commands,
+                take screenshots, watch the charts.
+              </p>
+            </div>
+            <div class="code">
+              <div class="code-head">
+                <span>shell</span><button class="copy" data-copy="sim">Copy</button>
+              </div>
+              <pre id="sim"><code># set BOOTSTRAP_ENROLL_TOKEN=anything in .env, then
+docker compose --profile sim up -d</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Phone -->
+      <section class="section section-alt">
+        <div class="wrap split">
+          <div>
+            <p class="eyebrow">On the go</p>
+            <h2>Works on your phone</h2>
+            <p class="sub">
+              The dashboard is responsive, so the tablet in the lobby is one tap away from wherever you are.
+              Put it behind Cloudflare Tunnel or Tailscale and it's reachable from anywhere, with the same
+              sign-in.
+            </p>
+            <ul class="ticks">
+              <li>
+                Sessions are <b>HttpOnly</b> cookies, passwords use <b>scrypt</b>, writes are CSRF-checked.
+              </li>
+              <li>
+                Stored secrets (PINs, REST keys, agent codes) are <b>encrypted</b> with your
+                <code>APP_SECRET</code>.
+              </li>
+              <li>Device keys, enrollment codes and tokens are stored <b>hashed</b>.</li>
+            </ul>
+          </div>
+          <figure class="phone">
+            <img
+              src="img/devices-mobile.webp"
+              width="780"
+              height="1688"
+              loading="lazy"
+              alt="The KioskHub device list on a phone"
+              data-zoom
+            />
+          </figure>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="section">
+        <div class="wrap narrow">
+          <header class="section-head">
+            <p class="eyebrow">FAQ</p>
+            <h2>Questions</h2>
+          </header>
+          <details>
+            <summary>Is this the official FreeKiosk Cloud?</summary>
+            <p>
+              No. KioskHub is an independent open-source project and is not affiliated with or endorsed by the
+              FreeKiosk authors. It implements the server side of the cloud protocol that the MIT-licensed app
+              already has, so you can host it yourself.
+            </p>
+          </details>
+          <details>
+            <summary>Does it need the internet or an account somewhere?</summary>
+            <p>
+              No. It runs entirely on your own machine. Tablets only need to reach the server, on your LAN or
+              through your own tunnel or reverse proxy.
+            </p>
+          </details>
+          <details>
+            <summary>Which tablets work?</summary>
+            <p>
+              Any Android tablet that runs FreeKiosk 2.0 or later. Reboot, true screen-off and silent APK
+              installs need FreeKiosk to be Device Owner, which the factory-reset setup QR sets up. Amazon
+              Fire tablets can't use that QR.
+            </p>
+          </details>
+          <details>
+            <summary>Can I really tap on the tablet from my browser?</summary>
+            <p>
+              Yes. Without anything extra, clicks reach the kiosk web page through the app's local API. With
+              KioskHub Agent installed, taps, long presses and swipes work anywhere on the screen, including
+              Android's own dialogs.
+            </p>
+          </details>
+          <details>
+            <summary>Is the camera stream always on?</summary>
+            <p>
+              No. You switch the stream on in the agent app on the tablet, and the camera only runs while
+              something is watching. Android shows a notification while the stream is available and its camera
+              indicator while it's in use.
+            </p>
+          </details>
+          <details>
+            <summary>How many tablets can it handle?</summary>
+            <p>
+              It's built for tens to a few hundred. At a 30-second heartbeat that's a few requests a second: a
+              Raspberry Pi 4 or any small home server is plenty.
+            </p>
+          </details>
+          <details>
+            <summary>What does it cost?</summary>
+            <p>Nothing. It's MIT licensed. Contributions and bug reports are welcome on GitHub.</p>
+          </details>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="final">
+        <div class="wrap final-inner">
+          <h2>Take your tablets back.</h2>
+          <p>Free, open source, and running on your own hardware in minutes.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/Samtechnerd/KioskHub"
+              >Get KioskHub on GitHub</a
+            >
+            <a class="btn btn-ghost" href="#setup">Read the setup</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-inner">
+        <div class="brand"><img src="favicon.svg" alt="" width="22" height="22" /><span>KioskHub</span></div>
+        <p>
+          MIT licensed. KioskHub is an independent project, not affiliated with or endorsed by the FreeKiosk
+          authors. "FreeKiosk" is their name and is used here only to say what KioskHub is compatible with.
+          Screenshots show the built-in simulator and an Android emulator.
+        </p>
+        <a href="https://github.com/Samtechnerd/KioskHub">github.com/Samtechnerd/KioskHub</a>
+      </div>
+    </footer>
+
+    <dialog class="lightbox" aria-label="Enlarged screenshot">
+      <button class="lightbox-close" aria-label="Close">×</button>
+      <img alt="" />
+    </dialog>
+    <script src="site.js" defer></script>
+  </body>
+</html>

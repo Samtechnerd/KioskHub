@@ -176,3 +176,9 @@ Tagging `v*` builds a multi-arch image (amd64, arm64) and publishes it to GHCR (
 
 MIT. See [LICENSE](LICENSE). FreeKiosk is a separate project by its authors, also MIT-licensed. "FreeKiosk" is
 their name and is used here only to say what this is compatible with.
+
+## Project website
+
+`website/` holds the showcase site (static HTML, no build step, no external requests). Serve it with
+`docker compose -f website/docker-compose.yml up -d` (port 8096, override with `SITE_PORT`) or any static host.
+`scripts/site-shots.mjs` retakes its screenshots from a running KioskHub.
