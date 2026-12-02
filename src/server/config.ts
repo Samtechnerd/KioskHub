@@ -40,6 +40,8 @@ export function loadConfig() {
     retentionDays: int('RETENTION_DAYS', 30),
     screenshotsKeep: int('SCREENSHOTS_KEEP', 20),
     thumbnailMinutes: int('THUMBNAIL_MINUTES', 10),
+    /** Periodic thumbnails for every device (otherwise per device, in its settings). */
+    autoThumbnails: bool('AUTO_THUMBNAILS', false),
     maxApkMb: int('MAX_APK_MB', 300),
     smtp: {
       host: env('SMTP_HOST'),
