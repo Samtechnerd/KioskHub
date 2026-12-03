@@ -183,3 +183,11 @@ their name and is used here only to say what this is compatible with.
 `website/public` on every push to `main` (`.github/workflows/pages.yml`). To preview it locally:
 `docker compose -f website/docker-compose.yml up -d` (port 8096, override with `SITE_PORT`).
 `scripts/site-shots.mjs` retakes its screenshots from a running KioskHub.
+
+## ShellyElevate wall panels
+
+Shelly Wall Displays running [ShellyElevate](https://github.com/RapierXbox/ShellyElevate) can be added next to your tablets. They are controlled over MQTT: online status, sensors, wake, sleep, reload, reboot and brightness. Screenshots, maintenance mode, APK installs and changing the dashboard page are not supported for them.
+
+1. Set `MQTT_URL=mqtt://mosquitto:1883`, `MQTT_USERNAME` and `MQTT_PASSWORD` in `.env`, then `docker compose --profile mqtt up -d`.
+2. On the panel: ShellyElevate settings → Home Assistant → MQTT. Broker `tcp://<this server>`, port `1884`, and the same username and password.
+3. In KioskHub: Devices → **Add Shelly panel**.

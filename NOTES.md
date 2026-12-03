@@ -218,3 +218,11 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
   pushed back when it ends (`devices.maintenance_restore`, cleared once the device has applied them).
 - Takes effect at the next heartbeat (≤ 30 s). Needs the tablet to reach `PUBLIC_URL` (it loads the page from there).
 - Not yet in Home Assistant (MQTT switch) — easy to add.
+
+## ShellyElevate panels over MQTT (2026-12-04)
+
+- A panel is a row in `devices` with `kind = 'shelly'`. Panels are never added automatically.
+- Commands are not acknowledged by ShellyElevate: "success" means the broker accepted the message.
+- The bundled broker now requires a login when `MQTT_USERNAME` and `MQTT_PASSWORD` are set. Before, anyone on the LAN could send tablet commands through it.
+- MQTT is not encrypted, so the broker login crosses the LAN in clear text.
+- Tested against a pretend panel; the real panel had not connected yet when this was written.

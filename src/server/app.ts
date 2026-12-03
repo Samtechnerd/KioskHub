@@ -20,6 +20,7 @@ import { automationRoutes } from './routes/automation.js';
 import { adminRoutes } from './routes/admin.js';
 import { Scheduler } from './services/scheduler.js';
 import { MqttBridge } from './services/mqtt.js';
+import { ShellyElevate } from './services/shellyElevate.js';
 import { evaluateAlerts } from './services/alerts.js';
 import { expireCommands, createCommands } from './services/commands.js';
 import { pruneHistory } from './services/telemetry.js';
@@ -138,6 +139,7 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
 
   const scheduler = new Scheduler(ctx);
   const mqtt = cfg.mqtt.url ? new MqttBridge(ctx) : null;
+  ctx.shelly = new ShellyElevate(ctx); // idle without MQTT_URL
 
   await protocolRoutes(app, ctx);
   await authRoutes(app, ctx);
@@ -167,6 +169,7 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
   if (cfg.backgroundJobs) {
     await scheduler.reload();
     mqtt?.start();
+    ctx.shelly.start();
     const safe = (name: string, fn: () => Promise<unknown>) => () =>
       void fn().catch((e) => app.log.warn({ err: (e as Error).message }, `${name} failed`));
     timers.push(
@@ -202,6 +205,7 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
       timers.forEach(clearInterval);
       scheduler.stop();
       await mqtt?.stop();
+      await ctx.shelly?.stop();
       await app.close();
       await db.end();
     },

@@ -40,6 +40,7 @@ export const api = {
 
 // ── Types (what the API returns) ───────────────────────────────────────────────
 export interface Telemetry {
+  sensors?: { temperature_c?: number; humidity?: number; lux?: number; relay?: boolean };
   battery?: { level: number; charging: boolean };
   network?: {
     wifi_ssid?: string | null;
@@ -67,6 +68,7 @@ export interface Telemetry {
 
 export interface Device {
   id: string;
+  kind: 'freekiosk' | 'shelly';
   name: string;
   group_id: number | null;
   group_name: string | null;

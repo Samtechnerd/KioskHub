@@ -3,12 +3,14 @@ import type { AppConfig } from './config.js';
 import type { SecretBox } from './crypto.js';
 import type { Db } from './db.js';
 import { bus } from './bus.js';
+import type { ShellyElevate } from './services/shellyElevate.js';
 
 export interface Ctx {
   db: Db;
   cfg: AppConfig;
   box: SecretBox;
   log: FastifyBaseLogger;
+  shelly?: ShellyElevate;
 }
 
 export async function logActivity(

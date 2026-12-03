@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -36,7 +37,7 @@ const Uuid = z.string().uuid();
 export const DEVICE_SUMMARY_SQL = `
   SELECT d.id, d.name, d.group_id, g.name AS group_name, d.profile_id, p.name AS profile_name,
          d.telemetry, d.info, d.ip_address, d.enrolled_at, d.last_seen_at, d.force_unenroll, d.thumb_auto,
-         d.reported_config_version, d.desired_version, d.notes, d.maintenance,
+         d.reported_config_version, d.desired_version, d.notes, d.maintenance, d.kind,
          (d.last_seen_at IS NOT NULL AND d.last_seen_at > now() - make_interval(secs => $1)) AS online,
          (SELECT s.id FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_id,
          (SELECT s.received_at FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_at,
@@ -162,8 +163,11 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
   });
   app.post('/api/maintenance', async (req) => {
     const body = Maintenance.parse(req.body);
-    const ids = await resolveTargets(ctx, body);
-    if (ids.length === 0) throw new HttpError(400, 'No target devices');
+    let ids = await resolveTargets(ctx, body);
+    // Maintenance mode is a tablet feature: ShellyElevate panels are left alone.
+    const panels = await ctx.db.query("SELECT id FROM devices WHERE kind = 'shelly'");
+    ids = ids.filter((i) => !panels.rows.some((r) => r.id === i));
+    if (ids.length === 0) throw new HttpError(400, 'No target devices that support maintenance mode');
     const actor = actorName(req);
     const message = body.message || DEFAULT_MAINTENANCE_MESSAGE;
     const { rows } = await ctx.db.query(
@@ -210,9 +214,10 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.delete<{ Params: { id: string }; Querystring: { now?: string } }>('/api/devices/:id', async (req) => {
     const id = Uuid.parse(req.params.id);
-    const d = (await ctx.db.query('SELECT name FROM devices WHERE id = $1', [id])).rows[0];
+    const d = (await ctx.db.query('SELECT name, kind FROM devices WHERE id = $1', [id])).rows[0];
     if (!d) throw new HttpError(404, 'Device not found');
-    if (req.query.now === '1') {
+    // A ShellyElevate panel has nothing to unenroll: it is simply removed.
+    if (req.query.now === '1' || d.kind === 'shelly') {
       await ctx.db.query('DELETE FROM devices WHERE id = $1', [id]);
       await fsp.rm(path.join(ctx.cfg.dataDir, 'screenshots', id), { recursive: true, force: true });
       await logActivity(ctx, 'unenroll', `${d.name} deleted by ${actorName(req)}`);
@@ -241,6 +246,41 @@ export async function deviceRoutes(app: FastifyInstance, ctx: Ctx) {
       return rows;
     },
   );
+
+  // ── ShellyElevate panels (found on the MQTT broker) ──────────────────────────
+  app.get('/api/shelly', async () => ({
+    mqtt_configured: !!ctx.cfg.mqtt.url,
+    connected: ctx.shelly?.connected ?? false,
+    found: (await ctx.shelly?.found()) ?? [],
+  }));
+
+  const AddPanel = z.object({
+    external_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+    name: z.string().trim().min(1).max(100),
+  });
+  app.post('/api/shelly', async (req) => {
+    const body = AddPanel.parse(req.body);
+    const panel = (await ctx.shelly?.found())?.find((p) => p.external_id === body.external_id);
+    if (!panel) throw new HttpError(404, 'That panel is not on the MQTT broker, or is already added');
+    const id = crypto.randomUUID();
+    await ctx.db.query(
+      `INSERT INTO devices(id, name, api_key_hash, kind, external_id, lan_bridge, telemetry, last_seen_at)
+       VALUES ($1, $2, $3, 'shelly', $4, false, $5, now())`,
+      [
+        id,
+        body.name,
+        crypto.randomBytes(32).toString('hex'), // no key exists for it: panels never use the HTTP protocol
+        body.external_id,
+        { system: { manufacturer: 'Shelly', model: panel.model, app_version: panel.version } },
+      ],
+    );
+    ctx.shelly!.refresh(body.external_id);
+    await logActivity(ctx, 'enroll', `${body.name} (ShellyElevate) added by ${actorName(req)}`, {
+      deviceId: id,
+    });
+    bus.publish({ type: 'device', id });
+    return { id };
+  });
 
   // ── Commands ─────────────────────────────────────────────────────────────────
   const Send = z.object({

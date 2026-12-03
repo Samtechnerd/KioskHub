@@ -73,11 +73,22 @@ services:
     restart: unless-stopped
     ports:
       - '${MQTT_HOST_PORT:-1884}:1883'
-    command: ['mosquitto', '-c', '/mosquitto-no-auth.conf']
+    environment:
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+    # With MQTT_USERNAME and MQTT_PASSWORD set, only that login can use the broker; without, anyone can.
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        if [ -z "$$MQTT_USERNAME" ] || [ -z "$$MQTT_PASSWORD" ]; then exec mosquitto -c /mosquitto-no-auth.conf; fi
+        mosquitto_passwd -b -c /tmp/passwd "$$MQTT_USERNAME" "$$MQTT_PASSWORD"
+        chown mosquitto /tmp/passwd
+        printf 'listener 1883\nallow_anonymous false\npassword_file /tmp/passwd\n' > /tmp/auth.conf
+        exec mosquitto -c /tmp/auth.conf
     volumes:
       - kioskhub-mosquitto:/mosquitto/data
     healthcheck:
-      test: ['CMD-SHELL', "mosquitto_sub -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null || exit 1"]
+      test: ['CMD-SHELL', "mosquitto_sub $${MQTT_PASSWORD:+-u $$MQTT_USERNAME -P $$MQTT_PASSWORD} -t '$$SYS/broker/version' -C 1 -W 3 >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3

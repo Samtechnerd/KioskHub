@@ -108,7 +108,7 @@ export class MqttBridge {
     const { rows } = await this.ctx.db.query<DeviceRow>(
       `SELECT id, name, telemetry, info, last_seen_at,
               (last_seen_at IS NOT NULL AND last_seen_at > now() - make_interval(secs => $1)) AS online
-         FROM devices ${id ? 'WHERE id = $2' : ''}`,
+         FROM devices WHERE kind = 'freekiosk' ${id ? 'AND id = $2' : ''}`,
       id ? [this.ctx.cfg.offlineAfterSeconds, id] : [this.ctx.cfg.offlineAfterSeconds],
     );
     return rows;

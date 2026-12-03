@@ -18,6 +18,7 @@ import {
 import { CommandPanel } from '../components/CommandPanel';
 import { MaintenanceBadge, MaintenanceDialog } from '../components/Maintenance';
 import { LineChart, type Point } from '../components/Chart';
+import { ShellyPanel } from '../components/Shelly';
 import { COMMAND_BY_TYPE } from '../../../src/shared/commands';
 
 type Tab = 'overview' | 'live' | 'commands' | 'history' | 'screenshots' | 'config' | 'activity' | 'settings';
@@ -44,6 +45,7 @@ export function DevicePage() {
   if (!dev.data) return <Loading />;
   const d = dev.data;
   const t = d.telemetry;
+  if (d.kind === 'shelly') return <ShellyPanel d={d} isAdmin={isAdmin} />;
 
   const tabs: [Tab, string][] = [
     ['overview', 'Overview'],

@@ -6,6 +6,7 @@ import { COMMAND_BY_TYPE, type CommandDef } from '../../shared/commands.js';
 import { CONFIG_PATHS, setPath, type Json } from '../configMerge.js';
 import { bumpDesired } from './deviceConfig.js';
 import { runLanCommand } from './lanBridge.js';
+import { shellyCommand } from './shellyElevate.js';
 
 export interface CreateOpts {
   source?: 'user' | 'schedule' | 'api' | 'mqtt' | 'system';
@@ -83,11 +84,19 @@ export async function createCommands(
   const def = COMMAND_BY_TYPE[type];
   if (!def) throw new HttpError(400, `Unknown command: ${type}`);
   const params = validateParams(def, rawParams);
-  const ids = [...new Set(deviceIds)];
+  let ids = [...new Set(deviceIds)];
   if (ids.length === 0) throw new HttpError(400, 'No target devices');
 
-  const exists = await ctx.db.query('SELECT id FROM devices WHERE id = ANY($1::uuid[])', [ids]);
+  const exists = await ctx.db.query('SELECT id, kind, external_id FROM devices WHERE id = ANY($1::uuid[])', [
+    ids,
+  ]);
   if (exists.rowCount !== ids.length) throw new HttpError(404, 'Device not found');
+  // ShellyElevate panels take a few commands over MQTT; a fleet-wide command skips them otherwise.
+  const shelly = new Map<string, string>(
+    exists.rows.filter((r) => r.kind === 'shelly').map((r) => [r.id, r.external_id]),
+  );
+  if (!shellyCommand(type, params)) ids = ids.filter((i) => !shelly.has(i));
+  if (ids.length === 0) throw new HttpError(400, `ShellyElevate panels cannot do "${def.label}"`);
 
   if (def.channel === 'update') {
     const apk = await ctx.db.query('SELECT id FROM apks WHERE id = $1', [params.apk_id]);
@@ -101,11 +110,12 @@ export async function createCommands(
   try {
     await client.query('BEGIN');
     let targets = new Map<string, number>();
+    const tablets = ids.filter((i) => !shelly.has(i));
     if (def.channel === 'config') {
       const patch = overridePatch(type, params);
       if (patch) {
         const { rows } = await client.query('SELECT id, overrides FROM devices WHERE id = ANY($1::uuid[])', [
-          ids,
+          tablets,
         ]);
         for (const r of rows) {
           const ov = setPath(r.overrides ?? {}, patch[0], patch[1]);
@@ -114,11 +124,11 @@ export async function createCommands(
       }
       if (type === 'set_pin') {
         await client.query('UPDATE devices SET desired_pin_enc = $2 WHERE id = ANY($1::uuid[])', [
-          ids,
+          tablets,
           ctx.box.encrypt(String(params.pin)),
         ]);
       }
-      targets = await bumpDesired(client, ids);
+      targets = await bumpDesired(client, tablets);
     }
     // Secrets are kept until the device has fetched the command (see protocol GET commands),
     // except config-channel secrets, which live encrypted on the device row instead.
@@ -134,7 +144,7 @@ export async function createCommands(
           deviceId,
           type,
           stored,
-          def.channel,
+          shelly.has(deviceId) ? 'lan' : def.channel, // sent by the server, right away
           def.channel === 'update' ? params.apk_id : null,
           targets.get(deviceId) ?? null,
           batchId,
@@ -169,9 +179,17 @@ export async function createCommands(
     },
   );
 
+  for (const c of created) {
+    const externalId = shelly.get(c.device_id);
+    if (!externalId) continue;
+    void (ctx.shelly?.send(externalId, type, params) ?? Promise.reject(new Error('MQTT is not set up')))
+      .then(() => completeCommand(ctx, c.id, 'success', { sent_over: 'mqtt' }, null))
+      .catch((e) => completeCommand(ctx, c.id, 'error', null, (e as Error).message));
+  }
+
   if (def.channel === 'lan') {
     // Run now; the dashboard follows the outcome through the command record.
-    for (const c of created) {
+    for (const c of created.filter((c) => !shelly.has(c.device_id))) {
       void runLanCommand(ctx, c.id, c.device_id, type, params).catch((e) =>
         ctx.log.warn({ err: (e as Error).message }, 'lan command failed'),
       );

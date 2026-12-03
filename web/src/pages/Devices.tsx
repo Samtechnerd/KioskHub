@@ -17,6 +17,7 @@ import {
 } from '../components/ui';
 import { CommandPanel } from '../components/CommandPanel';
 import { MaintenanceBadge, MaintenanceDialog } from '../components/Maintenance';
+import { AddShellyDialog } from '../components/Shelly';
 
 const live = (e: { type: string }) =>
   ['device', 'device_removed', 'screenshot', 'command', 'alert'].includes(e.type);
@@ -35,6 +36,7 @@ export function DevicesPage() {
   );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [enroll, setEnroll] = useState(false);
+  const [shelly, setShelly] = useState(false);
   const [bulkCmd, setBulkCmd] = useState(false);
   const [bulkMaint, setBulkMaint] = useState(false);
 
@@ -92,6 +94,11 @@ export function DevicesPage() {
   return (
     <>
       <PageHead title="Devices" sub={`${all.length} enrolled · ${online} online`}>
+        {isAdmin && (
+          <button className="btn" onClick={() => setShelly(true)}>
+            Add Shelly panel
+          </button>
+        )}
         {isAdmin && (
           <button className="btn primary" onClick={() => setEnroll(true)}>
             <Icon name="plus" /> Add device
@@ -240,6 +247,7 @@ export function DevicesPage() {
         />
       )}
       {enroll && <EnrollDialog onClose={() => setEnroll(false)} />}
+      {shelly && <AddShellyDialog onClose={() => setShelly(false)} />}
     </>
   );
 }
