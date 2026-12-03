@@ -21,6 +21,7 @@ services:
       DATABASE_URL: postgres://kioskhub:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/kioskhub
       APP_SECRET: ${APP_SECRET:?set APP_SECRET (a long random string)}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8095}
+      COOKIE_SECURE: ${COOKIE_SECURE:-} # empty = HTTPS-only cookies when PUBLIC_URL is https
       ORG_NAME: ${ORG_NAME:-KioskHub}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
