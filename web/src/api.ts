@@ -30,7 +30,30 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T;
 }
 
+/** POST a file, reporting how much of it has reached the server (fetch cannot report upload progress). */
+function upload<T>(url: string, body: FormData, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onerror = () => reject(new ApiError(0, 'Upload failed: lost the connection to the server'));
+    xhr.onload = () => {
+      let data: any;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        data = xhr.responseText;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data as T);
+      if (xhr.status === 401) window.dispatchEvent(new Event('kh:unauthorized'));
+      reject(new ApiError(xhr.status, data?.error ?? `HTTP ${xhr.status}`));
+    };
+    xhr.send(body);
+  });
+}
+
 export const api = {
+  upload,
   get: <T = any>(url: string) => request<T>('GET', url),
   post: <T = any>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
   put: <T = any>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),

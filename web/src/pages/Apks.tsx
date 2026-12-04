@@ -27,21 +27,23 @@ export function ApksPage() {
   const info = useApi<{ https: boolean; public_url: string }>('/api/info');
   const [installFor, setInstallFor] = useState<Apk | null>(null);
   const [statusFor, setStatusFor] = useState<Apk | null>(null);
-  const [uploading, setUploading] = useState(false);
+  // Fraction of the file sent to KioskHub, or null when nothing is uploading.
+  const [progress, setProgress] = useState<{ name: string; done: number } | null>(null);
+  const uploading = progress !== null;
   const fileRef = useRef<HTMLInputElement>(null);
 
   const upload = async (file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    setUploading(true);
+    setProgress({ name: file.name, done: 0 });
     try {
-      const r = await api.post<Apk>('/api/apks', fd);
+      const r = await api.upload<Apk>('/api/apks', fd, (done) => setProgress({ name: file.name, done }));
       toast(`Uploaded ${r.package_name} ${r.version_name}`);
       apks.reload();
     } catch (e: any) {
       toast(e.message, true);
     } finally {
-      setUploading(false);
+      setProgress(null);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
@@ -85,6 +87,17 @@ export function ApksPage() {
           ): FreeKiosk only installs APKs downloaded over HTTPS. Put KioskHub behind a reverse proxy with a
           certificate (Caddy, Nginx Proxy Manager, Traefik) and set PUBLIC_URL to the https address. Silent
           installs also need FreeKiosk to be Device Owner.
+        </div>
+      )}
+      {progress && (
+        <div className="card" style={{ marginBottom: 14, padding: 14 }} role="status">
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="small">
+              {progress.done < 1 ? `Uploading ${progress.name}` : `Processing ${progress.name}…`}
+            </span>
+            <b className="small">{Math.floor(progress.done * 100)}%</b>
+          </div>
+          <progress value={progress.done} max={1} style={{ width: '100%' }} aria-label="Upload progress" />
         </div>
       )}
       <ErrorBox error={apks.error} />
