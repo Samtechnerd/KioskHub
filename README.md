@@ -27,7 +27,7 @@ _Screenshots show the built-in simulator, not real tablets._
 - **Live device list**: online/offline, battery and charging, Wi-Fi signal, current URL, screen state,
   storage, memory, uptime and app version, updated as heartbeats arrive.
 - **Remote commands** on one device, a selection, a group or the whole fleet. Reload, change URL, screen
-  on/off, wake, brightness, volume*, message, text to speech, play sound, run JavaScript, launch an app,
+  on/off, wake, brightness, volume*, open settings*, message, text to speech, play sound, run JavaScript, launch an app,
   add Wi-Fi, lock/unlock kiosk mode, set PIN, reboot**, clear cache.
 - **Live view and remote**: a near-live picture of the screen (up to 2 frames/s). Click it to tap, drag or use
   the wheel to scroll, plus remote keys (arrows, OK, back, home) and typing, through the tablet's local REST API

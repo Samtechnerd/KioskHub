@@ -553,6 +553,10 @@ export class SimDevice {
           this.o.log(`${this.label} volume set to ${this.s.volume} over the LAN API`);
           return send(200, { success: true, data: { executed: true, value: this.s.volume } });
         }
+        if (req.url === '/api/open-settings') {
+          this.o.log(`${this.label} settings PIN screen opened over the LAN API`);
+          return send(200, { success: true, data: { executed: true } });
+        }
         if (req.url === '/api/screenshot' && req.method === 'GET') {
           res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
           return res.end(this.renderScreenshot());

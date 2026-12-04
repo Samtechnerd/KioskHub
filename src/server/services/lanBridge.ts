@@ -242,6 +242,13 @@ export async function runLanCommand(
       case 'set_volume':
         r = await lanRequest(ctx, t, 'POST', '/api/volume', { value: Number(params.value) });
         break;
+      case 'open_settings':
+        r = await lanRequest(ctx, t, 'POST', '/api/open-settings');
+        if (r.status === 404) {
+          await completeCommand(ctx, commandId, 'error', r.data, 'Needs FreeKiosk 2.1.0 or later');
+          return;
+        }
+        break;
       default:
         await completeCommand(ctx, commandId, 'error', null, `No LAN handler for ${type}`);
         return;

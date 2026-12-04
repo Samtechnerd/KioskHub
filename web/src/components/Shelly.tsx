@@ -30,8 +30,8 @@ export function AddShellyDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Add a ShellyElevate panel" onClose={onClose}>
       <p className="muted small">
-        On the panel: ShellyElevate settings → Home Assistant → MQTT. Enter this server as the broker, with the
-        port, username and password from KioskHub's .env file.
+        On the panel: ShellyElevate settings → Home Assistant → MQTT. Enter this server as the broker, with
+        the port, username and password from KioskHub's .env file.
       </p>
       {list.error && <ErrorBox error={list.error} />}
       {!s && !list.error && <Loading />}

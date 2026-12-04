@@ -226,3 +226,10 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
 - The bundled broker now requires a login when `MQTT_USERNAME` and `MQTT_PASSWORD` are set. Before, anyone on the LAN could send tablet commands through it.
 - MQTT is not encrypted, so the broker login crosses the LAN in clear text.
 - Tested against a pretend panel; the real panel had not connected yet when this was written.
+
+## FreeKiosk 2.1.0 settings (2026-12-04)
+
+- Added profile switches for `display.pullToRefresh` and `general.pausePageWhenScreenOff`, and an "Open settings"
+  command (`/api/open-settings` over the LAN bridge: there is no cloud command for it).
+- Names were checked against the app's 2.1.0 source. "Open settings" is tested against a pretend tablet only.
+- Not added: the tile-dashboard options, and PIN/settings inside the setup QR (needs 2.1.1-beta.1).

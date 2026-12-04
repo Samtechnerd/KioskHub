@@ -106,6 +106,8 @@ export const COMMANDS: CommandDef[] = [
     category: 'System',
     params: [{ name: 'message', label: 'Message', kind: 'text', required: true }],
   },
+  // FreeKiosk 2.1.0+: shows the PIN screen on the tablet.
+  { type: 'open_settings', label: 'Open settings', channel: 'lan', category: 'System' },
   { type: 'reboot', label: 'Reboot', channel: 'command', category: 'System', confirm: true },
   {
     type: 'add_wifi_network',

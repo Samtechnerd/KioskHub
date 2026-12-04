@@ -66,13 +66,27 @@ const FIELDS: Field[] = [
     ],
   },
   { path: 'display.statusBar.enabled', label: 'Show status bar', kind: 'bool', def: false },
+  {
+    path: 'display.pullToRefresh',
+    label: 'Pull down to refresh',
+    kind: 'bool',
+    def: true,
+    hint: 'swipe down from the top to reload; FreeKiosk 2.1.0 or later',
+  },
+  {
+    path: 'general.pausePageWhenScreenOff',
+    label: 'Pause the page while the screen is off',
+    kind: 'bool',
+    def: true,
+    hint: 'stops the page running with the screen off; FreeKiosk 2.1.0 or later',
+  },
   { path: 'security.kioskEnabled', label: 'Kiosk lock (lock task)', kind: 'bool', def: true },
   {
     path: 'advanced.restApi.enabled',
     label: 'Local REST API',
     kind: 'bool',
     def: true,
-    hint: 'needed for the LAN bridge (volume)',
+    hint: 'needed for the LAN bridge (volume, open settings)',
   },
   { path: 'advanced.restApi.port', label: 'REST API port', kind: 'number', def: 8080 },
 ];

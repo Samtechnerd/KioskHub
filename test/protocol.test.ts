@@ -589,6 +589,12 @@ d('device protocol and API', () => {
     expect((await api('PATCH', `/api/devices/${t.id}`, { lan_address: '' })).status).toBe(200);
     expect((await api('GET', `/api/devices/${t.id}`)).data.lan_address).toBeNull();
 
+    // Open settings goes to the tablet's REST API.
+    await t.heartbeat({ network: { ip_address: '127.0.0.1' } });
+    const open = await api('POST', '/api/commands', { type: 'open_settings', device_ids: [t.id] });
+    expect(open.status).toBe(200);
+    await expect.poll(() => hits.at(-1)).toBe('POST /api/open-settings');
+
     // REST API off: a clear error instead of a hang.
     t.config = { general: { url: 'https://x.test' }, advanced: { restApi: { enabled: false } } };
     await t.heartbeat({ network: { ip_address: '127.0.0.1' } });
