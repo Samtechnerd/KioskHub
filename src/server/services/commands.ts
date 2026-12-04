@@ -91,7 +91,7 @@ export async function createCommands(
     ids,
   ]);
   if (exists.rowCount !== ids.length) throw new HttpError(404, 'Device not found');
-  // ShellyElevate panels take a few commands over MQTT; a fleet-wide command skips them otherwise.
+  // ShellyElevate panels take some commands over MQTT; a fleet-wide command skips them otherwise.
   const shelly = new Map<string, string>(
     exists.rows.filter((r) => r.kind === 'shelly').map((r) => [r.id, r.external_id]),
   );

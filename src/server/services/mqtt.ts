@@ -17,6 +17,7 @@ import { VERSION } from '../routes/admin.js';
  */
 
 interface DeviceRow {
+  kind?: string;
   id: string;
   name: string;
   telemetry: any;
@@ -106,9 +107,9 @@ export class MqttBridge {
 
   private async devices(id?: string): Promise<DeviceRow[]> {
     const { rows } = await this.ctx.db.query<DeviceRow>(
-      `SELECT id, name, telemetry, info, last_seen_at,
+      `SELECT id, name, kind, telemetry, info, last_seen_at,
               (last_seen_at IS NOT NULL AND last_seen_at > now() - make_interval(secs => $1)) AS online
-         FROM devices WHERE kind = 'freekiosk' ${id ? 'AND id = $2' : ''}`,
+         FROM devices ${id ? 'WHERE id = $2' : ''}`,
       id ? [this.ctx.cfg.offlineAfterSeconds, id] : [this.ctx.cfg.offlineAfterSeconds],
     );
     return rows;
@@ -276,6 +277,60 @@ export class MqttBridge {
         config: { name, icon, command_topic: this.topic(d.id, `cmd/${obj}`), payload_press: 'PRESS' },
       })),
     ];
+    // A ShellyElevate panel reports room sensors instead of a battery, and takes fewer commands.
+    if (d.kind === 'shelly') {
+      const keep = ['last_seen', 'app_version', 'online', 'screen', 'brightness', 'volume', 'url'];
+      const shared = list.filter(
+        (e) =>
+          keep.includes(e.object) || (e.component === 'button' && ['reload', 'reboot'].includes(e.object)),
+      );
+      // Volume and URL are not reported back by a panel.
+      for (const e of shared)
+        if (e.object === 'url') {
+          delete e.config.state_topic;
+          delete e.config.value_template;
+        }
+      list.splice(
+        0,
+        list.length,
+        s('temperature', 'Temperature', {
+          device_class: 'temperature',
+          unit_of_measurement: '°C',
+          state_class: 'measurement',
+        }),
+        s('humidity', 'Humidity', {
+          device_class: 'humidity',
+          unit_of_measurement: '%',
+          state_class: 'measurement',
+        }),
+        s('illuminance', 'Illuminance', {
+          device_class: 'illuminance',
+          unit_of_measurement: 'lx',
+          state_class: 'measurement',
+        }),
+        {
+          component: 'binary_sensor',
+          object: 'relay',
+          config: {
+            name: 'Relay',
+            device_class: 'power',
+            state_topic: stateTopic,
+            value_template: "{{ 'ON' if value_json.relay else 'OFF' }}",
+          },
+        },
+        {
+          component: 'text',
+          object: 'message',
+          config: {
+            name: 'Message',
+            icon: 'mdi:message-text',
+            max: 255,
+            command_topic: this.topic(d.id, 'cmd/message'),
+          },
+        },
+        ...shared,
+      );
+    }
     const sys = d.telemetry?.system ?? {};
     const device = {
       identifiers: [`${BRAND.slug}_${d.id}`],
@@ -330,6 +385,10 @@ export class MqttBridge {
       free_memory: t.system?.free_memory_mb ?? null,
       uptime: t.system?.uptime_seconds ?? null,
       last_seen: d.last_seen_at ? new Date(d.last_seen_at).toISOString() : null,
+      temperature: t.sensors?.temperature_c ?? null,
+      humidity: t.sensors?.humidity ?? null,
+      illuminance: t.sensors?.lux ?? null,
+      relay: t.sensors?.relay ?? null,
     };
   }
 
@@ -350,7 +409,7 @@ export class MqttBridge {
     this.lastOnline.delete(id);
     if (!this.client || !this.connected) return;
     const stub: DeviceRow = { id, name: id, telemetry: {}, info: {}, last_seen_at: null, online: false };
-    for (const e of this.entities(stub))
+    for (const e of [...this.entities(stub), ...this.entities({ ...stub, kind: 'shelly' })])
       this.client.publish(this.discoveryTopic(id, e), '', { retain: true, qos: 1 });
     for (const s of ['state', 'availability'])
       this.client.publish(this.topic(id, s), '', { retain: true, qos: 1 });
@@ -374,6 +433,8 @@ export class MqttBridge {
         return { type: 'set_volume', params: { value: Number(p) } };
       case 'url':
         return { type: 'set_url', params: { url: p } };
+      case 'message':
+        return { type: 'toast', params: { message: p } };
       default:
         if (BUTTONS.some(([b]) => b === suffix)) return { type: suffix, params: {} };
         return null;

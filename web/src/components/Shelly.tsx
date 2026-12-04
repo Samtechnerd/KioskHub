@@ -66,6 +66,9 @@ export function ShellyPanel({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean 
   const { toast, confirm } = useUi();
   const t = d.telemetry;
   const [brightness, setBrightness] = useState<number | null>(null);
+  const [url, setUrl] = useState('');
+  const [message, setMessage] = useState('');
+  const [volume, setVolume] = useState(50);
   const shown = brightness ?? t.display?.brightness ?? 50;
 
   const send = async (type: string, label: string, params: Record<string, unknown> = {}) => {
@@ -162,6 +165,62 @@ export function ShellyPanel({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean 
                 Remove from KioskHub
               </button>
             </div>
+            <form
+              className="row"
+              style={{ gap: 8 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send('set_url', 'Page', { url });
+              }}
+            >
+              <input
+                type="url"
+                required
+                placeholder="https://page to show"
+                aria-label="Page to show"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button className="btn">Show page</button>
+            </form>
+            <form
+              className="row"
+              style={{ gap: 8 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send('toast', 'Message', { message });
+              }}
+            >
+              <input
+                required
+                maxLength={500}
+                placeholder="Message to pop up"
+                aria-label="Message"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button className="btn">Send message</button>
+            </form>
+            <label>
+              Volume {volume}%
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+              />
+            </label>
+            <div className="row">
+              <button className="btn" onClick={() => send('set_volume', 'Volume', { value: volume })}>
+                Set volume
+              </button>
+            </div>
+            <p className="muted small">
+              "Show page" is temporary: Reload page goes back to the panel's own dashboard.
+            </p>
             <p className="muted small">
               Automatic brightness on the panel can override the value set here. The dashboard page and
               screensaver are changed in ShellyElevate.

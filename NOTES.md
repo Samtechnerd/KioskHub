@@ -233,3 +233,11 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
   command (`/api/open-settings` over the LAN bridge: there is no cloud command for it).
 - Names were checked against the app's 2.1.0 source. "Open settings" is tested against a pretend tablet only.
 - Not added: the tile-dashboard options, and PIN/settings inside the setup QR (needs 2.1.1-beta.1).
+
+## More for ShellyElevate panels (2026-12-04)
+
+- Added show page, message, volume and sound, over the panel's `cmd/<action>` MQTT topics (read from ShellyElevate's
+  source). KioskHub does not read the `/result` reply, so "success" still only means the broker took it.
+- Panels are now published to Home Assistant by KioskHub too. If the ShellyElevate integration is also set up for the
+  same panel, Home Assistant lists both.
+- Screenshots and app installs are not offered: ShellyElevate does not take them over MQTT.

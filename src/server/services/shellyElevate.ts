@@ -9,7 +9,8 @@ import { BRAND } from '../../shared/brand.js';
  * ShellyElevate wall panels, controlled over MQTT (the broker in MQTT_URL).
  *
  * The panel publishes shellyelevatev2/<id>/{status,hello,temp,hum,lux,bri,sleeping,relay_state} and listens on
- * shellyelevatev2/<id>/{wake,sleep,reboot,refresh_webview,bri_set,update}. It does not acknowledge commands.
+ * shellyelevatev2/<id>/{wake,sleep,reboot,refresh_webview,bri_set,update,cmd/<action>}. KioskHub does not wait
+ * for an answer to a command.
  * Panels are never added by themselves: the ones seen on the broker are listed for an admin to add.
  */
 const ROOT = 'shellyelevatev2';
@@ -76,6 +77,20 @@ export function shellyCommand(type: string, params: Record<string, unknown>): [s
       return ['reboot', ''];
     case 'set_brightness':
       return ['bri_set', String(Math.round((Number(params.value) / 100) * 255))];
+    // The panel's general command topic: cmd/<action> with a JSON body (ShellyElevate 3.x).
+    case 'set_url':
+      // Only shows the page: a reload goes back to the dashboard set on the panel.
+      return /^https?:\/\//i.test(String(params.url))
+        ? ['cmd/webview.navigate', JSON.stringify({ url: params.url })]
+        : null;
+    case 'toast':
+      return ['cmd/ui.notify', JSON.stringify({ message: params.message, level: 'alert' })];
+    case 'set_volume':
+      return ['cmd/media.volume', JSON.stringify({ volume: Number(params.value) / 100 })];
+    case 'play_sound':
+      return ['cmd/media.play', JSON.stringify({ url: params.url, channel: 'announce' })];
+    case 'audio_stop':
+      return ['cmd/media.stop', ''];
     default:
       return null;
   }
