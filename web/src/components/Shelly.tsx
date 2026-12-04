@@ -69,6 +69,7 @@ export function ShellyPanel({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean 
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState('');
   const [volume, setVolume] = useState(50);
+  const [address, setAddress] = useState(d.lan_address ?? '');
   const shown = brightness ?? t.display?.brightness ?? 50;
 
   const send = async (type: string, label: string, params: Record<string, unknown> = {}) => {
@@ -115,6 +116,53 @@ export function ShellyPanel({ d, isAdmin }: { d: DeviceDetail; isAdmin: boolean 
               </div>
             ))}
           </dl>
+        </div>
+        <div className="card card-body stack">
+          <h2>Screen</h2>
+          {d.screenshot_id ? (
+            <img
+              src={`/api/screenshots/${d.screenshot_id}`}
+              alt={`Screen of ${d.name}`}
+              style={{ width: '100%', borderRadius: 8 }}
+            />
+          ) : (
+            <div className="empty small">No picture yet.</div>
+          )}
+          {isAdmin && (
+            <>
+              <form
+                className="row"
+                style={{ gap: 8 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void api.patch(`/api/devices/${d.id}`, { lan_address: address.trim() }).then(
+                    () => toast('Address saved'),
+                    (err: any) => toast(err.message, true),
+                  );
+                }}
+              >
+                <input
+                  placeholder="Panel IP address"
+                  aria-label="Panel IP address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+                <button className="btn">Save</button>
+              </form>
+              <button
+                className="btn"
+                disabled={!d.lan_address}
+                onClick={() => send('screenshot', 'Screenshot request')}
+              >
+                Take screenshot
+              </button>
+              <p className="muted small">
+                Pictures come over ADB, so ADB over Wi-Fi must stay on at the panel. While it is on, anyone on
+                your network can control the panel.
+              </p>
+            </>
+          )}
         </div>
         {isAdmin && (
           <div className="card card-body stack">

@@ -241,3 +241,7 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
 - Panels are now published to Home Assistant by KioskHub too. If the ShellyElevate integration is also set up for the
   same panel, Home Assistant lists both.
 - Screenshots and app installs are not offered: ShellyElevate does not take them over MQTT.
+- Screenshots (the card's cover) are the exception: fetched with `screencap` over ADB (a small built-in client, no
+  ADB authorisation) from the panel address in `lan_address`, every THUMBNAIL_MINUTES. This needs ADB over Wi-Fi left
+  on, which lets anyone on the LAN control the panel. ShellyElevate's own paired API was not used: on Android 7 its
+  app could not run `screencap`, so it might return nothing.

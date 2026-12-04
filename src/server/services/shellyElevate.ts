@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
 import mqtt, { type MqttClient } from 'mqtt';
 import type { Ctx } from '../context.js';
 import { HttpError } from '../context.js';
 import { bus } from '../bus.js';
 import { BRAND } from '../../shared/brand.js';
+import { adbScreenshot } from './adbScreenshot.js';
 
 /**
  * ShellyElevate wall panels, controlled over MQTT (the broker in MQTT_URL).
@@ -94,6 +97,31 @@ export function shellyCommand(type: string, params: Record<string, unknown>): [s
     default:
       return null;
   }
+}
+
+/** Fetch a panel's screen over ADB and keep it like a tablet's screenshot (it becomes the card's cover). */
+export async function capturePanel(ctx: Ctx, deviceId: string): Promise<void> {
+  const d = (
+    await ctx.db.query("SELECT lan_address FROM devices WHERE id = $1 AND kind = 'shelly'", [deviceId])
+  ).rows[0];
+  if (!d?.lan_address) throw new Error('Enter the panel’s IP address first');
+  const png = await adbScreenshot(d.lan_address);
+  const dir = path.join(ctx.cfg.dataDir, 'screenshots', deviceId);
+  await fsp.mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.png`);
+  await fsp.writeFile(file, png);
+  await ctx.db.query(
+    'INSERT INTO screenshots(device_id, captured_at, path, size) VALUES ($1, now(), $2, $3)',
+    [deviceId, file, png.length],
+  );
+  const old = await ctx.db.query(
+    `DELETE FROM screenshots WHERE device_id = $1 AND id NOT IN
+       (SELECT id FROM screenshots WHERE device_id = $1 ORDER BY received_at DESC, id DESC LIMIT $2)
+     RETURNING path`,
+    [deviceId, ctx.cfg.screenshotsKeep],
+  );
+  for (const r of old.rows) await fsp.rm(r.path, { force: true });
+  bus.publish({ type: 'screenshot', deviceId });
 }
 
 export class ShellyElevate {

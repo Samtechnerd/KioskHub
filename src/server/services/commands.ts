@@ -6,7 +6,7 @@ import { COMMAND_BY_TYPE, type CommandDef } from '../../shared/commands.js';
 import { CONFIG_PATHS, setPath, type Json } from '../configMerge.js';
 import { bumpDesired } from './deviceConfig.js';
 import { runLanCommand } from './lanBridge.js';
-import { shellyCommand } from './shellyElevate.js';
+import { capturePanel, shellyCommand } from './shellyElevate.js';
 
 export interface CreateOpts {
   source?: 'user' | 'schedule' | 'api' | 'mqtt' | 'system';
@@ -87,15 +87,20 @@ export async function createCommands(
   let ids = [...new Set(deviceIds)];
   if (ids.length === 0) throw new HttpError(400, 'No target devices');
 
-  const exists = await ctx.db.query('SELECT id, kind, external_id FROM devices WHERE id = ANY($1::uuid[])', [
-    ids,
-  ]);
+  const exists = await ctx.db.query(
+    'SELECT id, kind, external_id, lan_address FROM devices WHERE id = ANY($1::uuid[])',
+    [ids],
+  );
   if (exists.rowCount !== ids.length) throw new HttpError(404, 'Device not found');
   // ShellyElevate panels take some commands over MQTT; a fleet-wide command skips them otherwise.
   const shelly = new Map<string, string>(
     exists.rows.filter((r) => r.kind === 'shelly').map((r) => [r.id, r.external_id]),
   );
-  if (!shellyCommand(type, params)) ids = ids.filter((i) => !shelly.has(i));
+  // Screenshots come over ADB instead, so they need the panel's address.
+  const unable = (r: { id: string; lan_address: string | null }) =>
+    type === 'screenshot' ? !r.lan_address : !shellyCommand(type, params);
+  const skip = new Set(exists.rows.filter((r) => shelly.has(r.id) && unable(r)).map((r) => r.id));
+  ids = ids.filter((i) => !skip.has(i));
   if (ids.length === 0) throw new HttpError(400, `ShellyElevate panels cannot do "${def.label}"`);
 
   if (def.channel === 'update') {
@@ -182,8 +187,14 @@ export async function createCommands(
   for (const c of created) {
     const externalId = shelly.get(c.device_id);
     if (!externalId) continue;
-    void (ctx.shelly?.send(externalId, type, params) ?? Promise.reject(new Error('MQTT is not set up')))
-      .then(() => completeCommand(ctx, c.id, 'success', { sent_over: 'mqtt' }, null))
+    const run =
+      type === 'screenshot'
+        ? capturePanel(ctx, c.device_id)
+        : (ctx.shelly?.send(externalId, type, params) ?? Promise.reject(new Error('MQTT is not set up')));
+    void run
+      .then(() =>
+        completeCommand(ctx, c.id, 'success', { sent_over: type === 'screenshot' ? 'adb' : 'mqtt' }, null),
+      )
       .catch((e) => completeCommand(ctx, c.id, 'error', null, (e as Error).message));
   }
 

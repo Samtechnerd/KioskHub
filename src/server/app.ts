@@ -216,7 +216,8 @@ export async function buildApp(cfg: AppConfig): Promise<App> {
 async function autoThumbnails(ctx: Ctx) {
   const { rows } = await ctx.db.query(
     `SELECT d.id FROM devices d
-      WHERE (d.thumb_auto OR $3) AND d.last_seen_at > now() - make_interval(secs => $1)
+      WHERE (CASE WHEN d.kind = 'shelly' THEN d.lan_address IS NOT NULL ELSE d.thumb_auto OR $3 END)
+        AND d.last_seen_at > now() - make_interval(secs => $1)
         AND NOT EXISTS (SELECT 1 FROM screenshots s WHERE s.device_id = d.id AND s.received_at > now() - make_interval(mins => $2))
         AND NOT EXISTS (SELECT 1 FROM commands c WHERE c.device_id = d.id AND c.type = 'screenshot' AND c.status IN ('pending','sent'))`,
     [ctx.cfg.offlineAfterSeconds, ctx.cfg.thumbnailMinutes, ctx.cfg.autoThumbnails],
