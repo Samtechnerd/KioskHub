@@ -245,3 +245,10 @@ To remove the simulated tablets, stop the simulator and delete each one in the U
   ADB authorisation) from the panel address in `lan_address`, every THUMBNAIL_MINUTES. This needs ADB over Wi-Fi left
   on, which lets anyone on the LAN control the panel. ShellyElevate's own paired API was not used: on Android 7 its
   app could not run `screencap`, so it might return nothing.
+
+## Send a file (agent 0.4.0)
+
+- KioskHub pushes the file straight to each tablet's agent (`POST /v1/files`) and keeps no copy. The agent saves it
+  to Downloads through MediaStore, so it needs no storage permission, and checks a SHA-256.
+- Server side is covered by a test against a pretend agent. **The 0.4.0 agent's file receiving has not been run on
+  any device or emulator yet.**

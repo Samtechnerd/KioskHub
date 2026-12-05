@@ -1,3 +1,5 @@
+import os from 'node:os';
+import { sendFileToAgent } from '../services/lanBridge.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -409,6 +411,50 @@ export async function fleetRoutes(app: FastifyInstance, ctx: Ctx) {
     } catch (e: any) {
       if (e.code === '23505') throw new HttpError(409, 'A profile with this name exists');
       throw e;
+    }
+  });
+
+  // ── Send a file ──────────────────────────────────────────────────────────────
+  // Pushed straight to each tablet's KioskHub Agent over the LAN; nothing is kept on the server.
+  app.post('/api/files', async (req) => {
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'kioskhub-file-'));
+    try {
+      let file: { path: string; name: string; sha256: string } | null = null;
+      let ids: string[] = [];
+      for await (const part of req.parts({ limits: { fileSize: ctx.cfg.maxApkMb * 1024 * 1024 } })) {
+        if (part.type === 'file' && part.fieldname === 'file' && !file) {
+          const target = path.join(dir, 'upload');
+          const hash = crypto.createHash('sha256');
+          part.file.on('data', (c: Buffer) => hash.update(c));
+          await pipeline(part.file, fs.createWriteStream(target));
+          if (part.file.truncated) throw new HttpError(413, `File is larger than ${ctx.cfg.maxApkMb} MB`);
+          file = { path: target, name: path.basename(part.filename || 'file'), sha256: hash.digest('hex') };
+        } else if (part.type === 'field' && part.fieldname === 'device_ids') {
+          ids = z.array(z.string().uuid()).max(500).parse(String(part.value).split(','));
+        } else if (part.type === 'file') {
+          part.file.resume();
+        }
+      }
+      if (!file) throw new HttpError(400, 'Choose a file');
+      const { rows } = await ctx.db.query('SELECT id, name FROM devices WHERE id = ANY($1::uuid[])', [ids]);
+      if (!rows.length) throw new HttpError(400, 'Choose at least one device');
+      const sent = file;
+      const results = await Promise.all(
+        rows.map(async (d) => {
+          try {
+            const saved = await sendFileToAgent(ctx, d.id, sent);
+            await logActivity(ctx, 'file', `${sent.name} sent to ${d.name} by ${actorName(req)}`, {
+              deviceId: d.id,
+            });
+            return { id: d.id, name: d.name, ok: true, detail: `Saved in Downloads as ${saved}` };
+          } catch (e) {
+            return { id: d.id, name: d.name, ok: false, detail: (e as Error).message };
+          }
+        }),
+      );
+      return { file: sent.name, results };
+    } finally {
+      await fsp.rm(dir, { recursive: true, force: true });
     }
   });
 

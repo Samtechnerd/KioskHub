@@ -1,5 +1,14 @@
 package app.kioskhub.agent;
 
+import java.util.Locale;
+import java.security.MessageDigest;
+import java.io.OutputStream;
+import android.provider.MediaStore;
+import android.net.Uri;
+import android.database.Cursor;
+import android.content.ContentValues;
+import android.content.ContentUris;
+import android.content.ContentResolver;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.app.ActivityManager;
@@ -34,7 +43,7 @@ import org.json.JSONObject;
  */
 public class AgentService extends AccessibilityService {
   static final int PORT = 8091;
-  static final String VERSION = "0.3.0";
+  static final String VERSION = "0.4.0";
   static volatile boolean running;
 
   private MiniHttp http;
@@ -102,6 +111,8 @@ public class AgentService extends AccessibilityService {
     }
     String route = r.method + " " + r.path;
     switch (route) {
+      case "POST " + MiniHttp.UPLOAD_PATH:
+        return receiveFile(r);
       case "GET /v1/info":
         return ok(info());
       case "GET /v1/status":
@@ -141,6 +152,62 @@ public class AgentService extends AccessibilityService {
     return MiniHttp.Response.json(200, o.toString());
   }
 
+  /** Save an upload in the Downloads folder, replacing a file of the same name that the agent put there. */
+  private MiniHttp.Response receiveFile(MiniHttp.Request r) throws Exception {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      return MiniHttp.Response.json(501, "{\"error\":\"Needs Android 10 or later\"}");
+    }
+    String header = r.header("x-file-name");
+    String name = header == null ? "" : java.net.URLDecoder.decode(header, "UTF-8");
+    name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+    if (name.isEmpty() || name.startsWith(".") || name.length() > 200) {
+      return MiniHttp.Response.json(400, "{\"error\":\"Bad file name\"}");
+    }
+    ContentResolver cr = getContentResolver();
+    Uri downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+    ContentValues v = new ContentValues();
+    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+    v.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+    v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+    Uri item = cr.insert(downloads, v);
+    if (item == null) return MiniHttp.Response.json(500, "{\"error\":\"Could not create the file\"}");
+    boolean saved = false;
+    try {
+      MessageDigest sha = MessageDigest.getInstance("SHA-256");
+      try (OutputStream out = cr.openOutputStream(item)) {
+        byte[] buf = new byte[64 * 1024];
+        long left = r.length;
+        while (left > 0) {
+          int n = r.stream.read(buf, 0, (int) Math.min(buf.length, left));
+          if (n < 0) return MiniHttp.Response.json(400, "{\"error\":\"Upload was cut off\"}");
+          out.write(buf, 0, n);
+          sha.update(buf, 0, n);
+          left -= n;
+        }
+      }
+      StringBuilder hex = new StringBuilder();
+      for (byte b : sha.digest()) hex.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+      if (!hex.toString().equals(r.header("x-file-sha256"))) {
+        return MiniHttp.Response.json(400, "{\"error\":\"The file arrived damaged\"}");
+      }
+      // Only the new, complete copy replaces the old one. (Android only lets us see our own files here.)
+      cr.delete(downloads, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns._ID + "!=?",
+          new String[] {name, String.valueOf(ContentUris.parseId(item))});
+      ContentValues done = new ContentValues();
+      done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+      done.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+      cr.update(item, done, null, null);
+      saved = true;
+    } finally {
+      if (!saved) cr.delete(item, null, null);
+    }
+    String stored = name;
+    try (Cursor c = cr.query(item, new String[] {MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+      if (c != null && c.moveToFirst()) stored = c.getString(0);
+    }
+    return ok(new JSONObject().put("name", stored).put("folder", "Download"));
+  }
+
   private DisplayMetrics metrics() {
     DisplayMetrics m = new DisplayMetrics();
     WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
@@ -160,6 +227,7 @@ public class AgentService extends AccessibilityService {
         .put("screen", new JSONObject().put("width", m.widthPixels).put("height", m.heightPixels))
         .put("can_screenshot", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         .put("can_gesture", true)
+        .put("can_receive_files", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         .put("rtsp", rtspInfo());
   }
 

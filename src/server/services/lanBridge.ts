@@ -1,3 +1,4 @@
+import { openAsBlob } from 'node:fs';
 import type { Ctx } from '../context.js';
 import { CONFIG_PATHS, getPath } from '../configMerge.js';
 import { completeCommand } from './commands.js';
@@ -89,6 +90,44 @@ export async function lanFetchBinary(
 // taps, swipes, back/home and full-screen screenshots, which the FreeKiosk app can't do.
 
 export const AGENT_PORT = 8091;
+
+/** Save a file in the tablet's Downloads folder through its agent. Throws with a message for the user. */
+export async function sendFileToAgent(
+  ctx: Ctx,
+  deviceId: string,
+  file: { path: string; name: string; sha256: string },
+): Promise<string> {
+  const t = await agentTarget(ctx, deviceId);
+  if (!t) throw new Error('KioskHub Agent is not paired with this device');
+  if ('error' in t) throw new Error(t.error);
+  const headers = { [t.keyHeader!]: t.apiKey! };
+  const call = async (path: string, init: RequestInit, ms: number) => {
+    const res = await fetch(t.baseUrl + path, { ...init, signal: AbortSignal.timeout(ms) }).catch(() => {
+      throw new Error('Could not reach the agent');
+    });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) throw new Error(String(data.error ?? `The agent answered HTTP ${res.status}`));
+    return data;
+  };
+  // Ask first: agents before 0.4.0 would just drop the connection on a large upload.
+  const info = await call('/v1/info', { headers }, 8000);
+  if (!info.can_receive_files) throw new Error('Needs KioskHub Agent 0.4.0 or later (and Android 10+)');
+  const saved = await call(
+    '/v1/files',
+    {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/octet-stream',
+        'X-File-Name': encodeURIComponent(file.name),
+        'X-File-Sha256': file.sha256,
+      },
+      body: await openAsBlob(file.path),
+    },
+    10 * 60_000,
+  );
+  return String(saved.name ?? file.name);
+}
 export const GLOBAL_ACTIONS = ['back', 'home', 'recents', 'notifications', 'quick_settings'];
 
 /** Normalise a pairing code as shown in the agent (XXXX-XXXX-XXXX-XXXX); null when it can't be one. */

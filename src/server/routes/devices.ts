@@ -38,6 +38,7 @@ export const DEVICE_SUMMARY_SQL = `
   SELECT d.id, d.name, d.group_id, g.name AS group_name, d.profile_id, p.name AS profile_name,
          d.telemetry, d.info, d.ip_address, d.enrolled_at, d.last_seen_at, d.force_unenroll, d.thumb_auto,
          d.reported_config_version, d.desired_version, d.notes, d.maintenance, d.kind,
+         (d.agent_key_enc IS NOT NULL) AS has_agent,
          (d.last_seen_at IS NOT NULL AND d.last_seen_at > now() - make_interval(secs => $1)) AS online,
          (SELECT s.id FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_id,
          (SELECT s.received_at FROM screenshots s WHERE s.device_id = d.id ORDER BY s.received_at DESC, s.id DESC LIMIT 1) AS screenshot_at,

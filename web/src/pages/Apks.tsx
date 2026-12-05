@@ -4,6 +4,7 @@ import { PageHead, useAuth } from '../App';
 import { ago, bytes, dateTime } from '../format';
 import { useApi } from '../hooks';
 import { CommandStatus, Empty, ErrorBox, Icon, Loading, Modal, useUi } from '../components/ui';
+import { SendFileDialog } from '../components/SendFile';
 import { TargetPicker, targetBody, type TargetValue } from '../components/TargetPicker';
 
 interface Apk {
@@ -27,6 +28,7 @@ export function ApksPage() {
   const info = useApi<{ https: boolean; public_url: string }>('/api/info');
   const [installFor, setInstallFor] = useState<Apk | null>(null);
   const [statusFor, setStatusFor] = useState<Apk | null>(null);
+  const [sendingFile, setSendingFile] = useState(false);
   // Fraction of the file sent to KioskHub, or null when nothing is uploading.
   const [progress, setProgress] = useState<{ name: string; done: number } | null>(null);
   const uploading = progress !== null;
@@ -75,6 +77,9 @@ export function ApksPage() {
               hidden
               onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
             />
+            <button className="btn" onClick={() => setSendingFile(true)}>
+              Send a file…
+            </button>{' '}
             <button className="btn primary" disabled={uploading} onClick={() => fileRef.current?.click()}>
               <Icon name="apk" /> {uploading ? 'Uploading…' : 'Upload APK'}
             </button>
@@ -171,6 +176,7 @@ export function ApksPage() {
           onDone={() => (setInstallFor(null), apks.reload())}
         />
       )}
+      {sendingFile && <SendFileDialog onClose={() => setSendingFile(false)} />}
       {statusFor && <InstallStatus apk={statusFor} onClose={() => setStatusFor(null)} />}
     </>
   );

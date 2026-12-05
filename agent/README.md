@@ -89,3 +89,9 @@ ANDROID_HOME=/path/to/sdk ./agent/build.sh      # needs build-tools;34.0.0 and p
 
 The APK is signed with `$AGENT_KEYSTORE` (default `~/.kioskhub-agent.keystore`, created on first build). Keep that
 file: Android only installs an update signed with the same key. Minimum Android 7.0; screenshots need Android 11.
+
+## Sending files (0.4.0)
+
+**Apps (APK) → Send a file** in KioskHub puts any file in the tablet's **Download** folder. Needs agent 0.4.0 or
+later, Android 10 or later, and the agent paired with the device. Sending a file again replaces the copy the agent
+saved before. Like the agent's other calls, it travels over plain HTTP on your LAN.

@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** A very small HTTP/1.1 server: one request per connection, bodies up to 64 KiB. */
+/** A very small HTTP/1.1 server: one request per connection, bodies up to 64 KiB, except uploads. */
 final class MiniHttp {
   static final class Request {
     String method;
@@ -23,6 +23,9 @@ final class MiniHttp {
     java.net.InetAddress remote;
     final Map<String, String> headers = new HashMap<>();
     byte[] body = new byte[0];
+    /** Uploads only: the body, still on the socket. */
+    InputStream stream;
+    long length;
 
     String header(String name) {
       return headers.get(name.toLowerCase(Locale.ROOT));
@@ -54,6 +57,9 @@ final class MiniHttp {
   }
 
   private static final int MAX_BODY = 64 * 1024;
+  /** The one route whose body is streamed to disk. */
+  static final String UPLOAD_PATH = "/v1/files";
+  static final long MAX_UPLOAD = 512L * 1024 * 1024;
   private final int port;
   private final Handler handler;
   private final ExecutorService pool = Executors.newFixedThreadPool(4);
@@ -112,16 +118,22 @@ final class MiniHttp {
         int i = h.indexOf(':');
         if (i > 0) r.headers.put(h.substring(0, i).trim().toLowerCase(Locale.ROOT), h.substring(i + 1).trim());
       }
-      int len = 0;
+      boolean upload = r.method.equals("POST") && r.path.equals(UPLOAD_PATH);
+      long len = 0;
       try {
-        len = Integer.parseInt(r.header("content-length") == null ? "0" : r.header("content-length"));
+        len = Long.parseLong(r.header("content-length") == null ? "0" : r.header("content-length"));
       } catch (NumberFormatException ignored) {
       }
       Response res;
-      if (len < 0 || len > MAX_BODY) {
+      if (len < 0 || len > (upload ? MAX_UPLOAD : MAX_BODY)) {
         res = Response.json(413, "{\"error\":\"Body too large\"}");
       } else {
-        r.body = readN(in, len);
+        if (upload) {
+          r.stream = in;
+          r.length = len;
+        } else {
+          r.body = readN(in, (int) len);
+        }
         try {
           res = handler.handle(r);
         } catch (Exception e) {

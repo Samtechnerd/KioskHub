@@ -105,6 +105,7 @@ export interface Device {
   force_unenroll: boolean;
   /** Set while the kiosk shows a maintenance message instead of its page. */
   maintenance: { message: string; since: string; by?: string | null } | null;
+  has_agent?: boolean;
   thumb_auto: boolean;
   reported_config_version: number;
   desired_version: number;

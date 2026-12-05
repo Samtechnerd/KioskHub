@@ -604,6 +604,54 @@ d('device protocol and API', () => {
     await new Promise<void>((r) => tablet.close(() => r()));
   });
 
+  it('sends a file to a tablet through its agent', async () => {
+    const http = await import('node:http');
+    let canReceive = true;
+    const got: { name?: string; sha?: string; body?: string } = {};
+    const agent = http.createServer(async (req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/v1/info') return res.end(JSON.stringify({ can_receive_files: canReceive }));
+      let b = '';
+      for await (const c of req) b += c;
+      got.name = decodeURIComponent(String(req.headers['x-file-name']));
+      got.sha = String(req.headers['x-file-sha256']);
+      got.body = b;
+      res.end(JSON.stringify({ name: got.name }));
+    });
+    await new Promise<void>((r) => agent.listen(0, '127.0.0.1', r));
+    const port = (agent.address() as { port: number }).port;
+    const t = new Device();
+    await t.enroll(BOOT);
+    await t.heartbeat({ network: { ip_address: '10.9.9.9' } });
+
+    const send = async (ids: string) => {
+      const fd = new FormData();
+      fd.append('device_ids', ids);
+      fd.append('file', new Blob(['model-bytes']), 'hey computer.onnx');
+      const r = await fetch(`${base}/api/files`, { method: 'POST', headers: { Cookie: cookie }, body: fd });
+      return { status: r.status, data: (await r.json()) as any };
+    };
+    expect((await send(t.id)).data.results[0]).toMatchObject({ ok: false });
+    await api('PATCH', `/api/devices/${t.id}`, {
+      agent_key: 'abcd-efgh-jklm-npqr',
+      agent_address: `127.0.0.1:${port}`,
+    });
+    const r = await send(t.id);
+    expect(r.data.results[0]).toMatchObject({
+      ok: true,
+      detail: 'Saved in Downloads as hey computer.onnx',
+    });
+    expect(got).toEqual({
+      name: 'hey computer.onnx',
+      body: 'model-bytes',
+      sha: (await import('node:crypto')).createHash('sha256').update('model-bytes').digest('hex'),
+    });
+    canReceive = false;
+    expect((await send(t.id)).data.results[0].detail).toMatch(/0\.4\.0/);
+    expect((await send('')).status).toBe(400);
+    await new Promise<void>((r) => agent.close(() => r()));
+  });
+
   it('pairs KioskHub Agent and routes taps, swipes and the live picture through it', async () => {
     const http = await import('node:http');
     const hits: string[] = [];
